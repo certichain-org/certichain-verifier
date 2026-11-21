@@ -228,6 +228,12 @@ describe('revisión final I2/M2: un nodo atrasado o roto nunca produce "inválid
     expect(byId(checks, 'receipt')?.status).toBe('unavailable');
   });
 
+  it('un bloque declarado absurdamente adelantado NO convierte el fail en unavailable (revisor de seguridad)', async () => {
+    const far = { ...claim, blockNumber: 97682714 + 10_000_000 };
+    const { checks } = await multi({ 'https://a.test': { receipt: null }, 'https://b.test': { receipt: null } }, far);
+    expect(failures(checks)).toContain('receipt:tx_not_found');
+  });
+
   it('ningún nodo tiene el recibo aunque ya pasaron el bloque declarado → fail tx_not_found', async () => {
     const { checks } = await multi({ 'https://a.test': { receipt: null }, 'https://b.test': { receipt: null } });
     expect(failures(checks)).toContain('receipt:tx_not_found');

@@ -73,6 +73,18 @@ async function maxHead(rpc: RpcClient): Promise<number> {
   return max;
 }
 
+/**
+ * Distancia máxima creíble entre el bloque declarado y la cabeza de los nodos para atribuir un
+ * "no encontrado" a un nodo atrasado (≈ 20 min en Polygon). Más allá, el dato declarado no es
+ * creíble y NO puede convertir un fallo en "no disponible" (revisor de seguridad).
+ */
+export const MAX_NODE_LAG_BLOCKS = 600;
+/** ¿Ningún nodo llegó aún al bloque? (sin cabeza conocida = red con problemas → también). */
+function nodesBehind(head: number, block: number): boolean {
+  if (head < 0) return true;
+  return head < block && block - head <= MAX_NODE_LAG_BLOCKS;
+}
+
 const IDS: CheckId[] = ['chain_id', 'contract', 'network', 'receipt', 'event', 'onchain_file_hash', 'metadata_hash', 'issuer', 'finality', 'revocation'];
 
 export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, claim: OnchainClaim): Promise<OnchainResult> {
@@ -99,7 +111,7 @@ export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, c
     const receipt = await rpc.callFirst<RpcReceipt | null>('eth_getTransactionReceipt', [claim.txHash], (r) => r != null);
     if (!receipt) {
       // Si ningún nodo llegó aún al bloque declarado (o no se sabe), es "no disponible", no "inválido".
-      if (claim.blockNumber != null && (await maxHead(rpc)) < claim.blockNumber) throw new RpcUnavailableError(['nodes behind the declared block']);
+      if (claim.blockNumber != null && nodesBehind(await maxHead(rpc), claim.blockNumber)) throw new RpcUnavailableError(['nodes behind the declared block']);
       set('receipt', 'fail', 'tx_not_found');
     } else {
       const bn = hexNum(receipt.blockNumber);
@@ -169,7 +181,7 @@ export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, c
       throw new RpcUnavailableError(['undecodable eth_call result']);
     }
     const anchoredAt = facts.blockNumber ?? claim.blockNumber ?? null;
-    if (!view.exists && anchoredAt != null && (await maxHead(rpc)) < anchoredAt) throw new RpcUnavailableError(['nodes behind the anchoring block']);
+    if (!view.exists && anchoredAt != null && nodesBehind(await maxHead(rpc), anchoredAt)) throw new RpcUnavailableError(['nodes behind the anchoring block']);
     if (!view.exists) set('revocation', 'fail', 'not_registered');
     else if (view.status !== STATUS_ACTIVE) set('revocation', 'fail', 'revoked');
     else if (view.fileHash !== lower(claim.fileHash) || view.metadataHash !== lower(claim.metadataHash)) set('revocation', 'fail', 'state_mismatch');
