@@ -44,6 +44,24 @@ describe('verify — reglas', () => {
     expect(res.checks.find((c) => c.id === 'manifest_signature')).toMatchObject({ status: 'fail', reason: 'unknown_key' });
   });
 
+  it('revisión final I1: un paquete de OTRO certificado nunca valida en la página de este código', async () => {
+    const res = await verify({ uci: 'CC-00000000000000FF', zip: vec('packages/valid.zip'), file: vec('files/original.txt'), expected }, opts(validRpc));
+    expect(res.state).toBe('INVALID_PROOF');
+    expect(res.checks.find((c) => c.id === 'manifest')).toMatchObject({ status: 'fail', reason: 'certificate_mismatch' });
+    const same = await verify({ uci: 'CC-0000000000000001', zip: vec('packages/valid.zip'), file: vec('files/original.txt'), expected }, opts(validRpc));
+    expect(same.state).toBe('VALID_MATCH');
+  });
+
+  it('M5: también con el manifiesto servido por la API o con datos públicos de otro certificado', async () => {
+    const files = unzipSync(vec('packages/valid.zip'));
+    const manifest = { canonicalJson: new TextDecoder().decode(files['manifest.json']), signature: JSON.parse(new TextDecoder().decode(files['signatures/manifest.sig'])) };
+    const res = await verify({ uci: 'CC-00000000000000FF', manifest, file: vec('files/original.txt'), expected }, opts(validRpc));
+    expect(res.state).toBe('INVALID_PROOF');
+    const c = (cases as any[]).find((x) => x.name === 'no package, public data only');
+    const pres = await verify({ uci: 'CC-00000000000000FF', presented: c.presented, file: vec('files/original.txt'), expected }, opts(validRpc));
+    expect(pres.state).toBe('INVALID_PROOF');
+  });
+
   it('acepta la huella ya calculada en lugar del archivo', async () => {
     const sha256 = 'a'.repeat(64);
     const res = await verify({ zip: vec('packages/valid.zip'), file: { sha256 }, expected }, opts(validRpc));

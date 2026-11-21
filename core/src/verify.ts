@@ -46,6 +46,11 @@ export interface VerifyInput {
   presented?: PresentedCertificate;
   /** Identidad exigida; por defecto, la de CertiChain en Polygon (identity.ts). */
   expected?: ExpectedIdentity;
+  /**
+   * Certificado que se está mirando (p. ej. el de la URL `/verify/CC-…`). Si el manifiesto o los
+   * datos presentados son de OTRO certificado, la prueba es inválida para ESTE (revisión final I1).
+   */
+  uci?: string;
 }
 
 export interface VerifyOptions {
@@ -163,6 +168,8 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
       blockTimestamp: p.blockTimestamp ?? null,
     };
   }
+
+  if (claim && input.uci && claim.uci !== input.uci.trim().toUpperCase()) set('manifest', 'fail', 'certificate_mismatch');
 
   // 5–6. Huella del archivo, calculada localmente.
   let computed: string | undefined;
