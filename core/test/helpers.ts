@@ -35,3 +35,38 @@ export function sampleManifest(over: Record<string, unknown> = {}): Record<strin
 }
 
 export const jcsBytes = (v: unknown) => new TextEncoder().encode(canonicalize(v));
+
+export interface RpcFixture {
+  chainId: string;
+  receipt: unknown;
+  block: unknown;
+  finalizedNumber: string;
+  verifyCall: { data: string; result: string };
+}
+
+/** fetch que responde como un nodo JSON-RPC a partir de una grabación (test-vectors/rpc/*.json). */
+export function fixtureFetch(fx: RpcFixture): typeof fetch {
+  return (async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    const result = (() => {
+      switch (body.method) {
+        case 'eth_chainId':
+          return fx.chainId;
+        case 'eth_getTransactionReceipt':
+          return fx.receipt;
+        case 'eth_getBlockByNumber':
+          return body.params[0] === 'finalized' ? { number: fx.finalizedNumber } : fx.block;
+        case 'eth_call':
+          return body.params[0].data === fx.verifyCall.data ? fx.verifyCall.result : `0x${'0'.repeat(64 * 7)}`;
+        default:
+          return null;
+      }
+    })();
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result }), { status: 200 });
+  }) as unknown as typeof fetch;
+}
+
+/** fetch de una red caída. */
+export const downFetch = (): typeof fetch => (async () => {
+  throw new TypeError('fetch failed');
+}) as unknown as typeof fetch;

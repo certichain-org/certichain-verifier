@@ -1,0 +1,110 @@
+[
+  {
+    "name": "valid",
+    "zip": "packages/valid.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid.json",
+    "state": "VALID_MATCH"
+  },
+  {
+    "name": "different file",
+    "zip": "packages/valid.zip",
+    "file": "files/other.txt",
+    "rpc": "rpc/valid.json",
+    "state": "MISMATCH"
+  },
+  {
+    "name": "tampered manifest (AC-12)",
+    "zip": "packages/tampered-manifest.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid.json",
+    "state": "INVALID_PROOF"
+  },
+  {
+    "name": "signed by another key",
+    "zip": "packages/wrong-key.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid.json",
+    "state": "INVALID_PROOF"
+  },
+  {
+    "name": "event from another contract",
+    "zip": "packages/valid.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/other-contract.json",
+    "state": "INVALID_PROOF"
+  },
+  {
+    "name": "revoked on-chain",
+    "zip": "packages/valid.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/revoked.json",
+    "state": "INVALID_PROOF"
+  },
+  {
+    "name": "hostile zip (path traversal)",
+    "zip": "packages/hostile-traversal.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid.json",
+    "state": "INVALID_PROOF"
+  },
+  {
+    "name": "RPC down, local checks valid",
+    "zip": "packages/valid.zip",
+    "file": "files/original.txt",
+    "rpc": null,
+    "state": "MATCH_CHAIN_NOT_REFRESHED"
+  },
+  {
+    "name": "RPC down, no package",
+    "presented": {
+      "uci": "CC-0000000000000001",
+      "fileHash": "c2ee57fe0baea780638a77142c53dfef688ea6ccf7613cfcdd78a0a9f7fe584b",
+      "sizeBytes": 52,
+      "validUntil": null,
+      "txHash": "0x0cb816f6ccdd93e3234a87273e0135ef3983fbdb62c6ad723943147505f2d021",
+      "blockNumber": 100
+    },
+    "file": "files/original.txt",
+    "rpc": null,
+    "state": "BLOCKCHAIN_UNAVAILABLE"
+  },
+  {
+    "name": "no package, public data only",
+    "presented": {
+      "uci": "CC-0000000000000001",
+      "fileHash": "c2ee57fe0baea780638a77142c53dfef688ea6ccf7613cfcdd78a0a9f7fe584b",
+      "sizeBytes": 52,
+      "validUntil": null,
+      "txHash": "0x0cb816f6ccdd93e3234a87273e0135ef3983fbdb62c6ad723943147505f2d021",
+      "blockNumber": 100
+    },
+    "file": "files/original.txt",
+    "rpc": "rpc/valid.json",
+    "state": "VALID_MATCH"
+  },
+  {
+    "name": "no file",
+    "zip": "packages/valid.zip",
+    "rpc": "rpc/valid.json",
+    "state": "UNVERIFIED"
+  },
+  {
+    "name": "declared validity, before end",
+    "zip": "packages/valid-with-validity.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid-with-validity.json",
+    "now": "2027-06-30T23:00:00.000Z",
+    "state": "VALID_MATCH",
+    "expired": false
+  },
+  {
+    "name": "declared validity, after end",
+    "zip": "packages/valid-with-validity.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid-with-validity.json",
+    "now": "2027-07-01T00:00:00.000Z",
+    "state": "VALID_MATCH",
+    "expired": true
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "chainId": 31337,
+  "contract": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+  "issuers": [
+    {
+      "address": "0x98D98EB9Fb9c05C4fFD8B3eE4e1e79F36A58ad7b",
+      "chain_id": 31337,
+      "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "valid_from": "2026-11-20T00:00:00.000Z",
+      "valid_to": null
+    }
+  ],
+  "keys": [
+    {
+      "key_id": "ed25519:62b7c5d837e5d45e",
+      "algorithm": "Ed25519",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAMiPsGPpAbVy/hczme5n/TlF+eLtPRI9cWsHBue4MpU8=\n-----END PUBLIC KEY-----\n",
+      "valid_from": "2026-11-20T00:00:00.000Z",
+      "valid_to": null,
+      "status": "ACTIVE"
+    }
+  ]
+}
