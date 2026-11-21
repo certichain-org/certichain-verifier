@@ -17,10 +17,10 @@ export type SignatureCheck =
   | { status: 'pass'; keyId: string }
   | {
       status: 'fail';
-      reason: 'unsupported_algorithm' | 'malformed_signature' | 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'key_compromised' | 'bad_signature';
+      reason: 'unsupported_algorithm' | 'malformed_signature' | 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'key_compromised' | 'signed_before_anchoring' | 'bad_signature';
     };
 
-/** `anchorTime` (ms, obligatorio): momento del anclaje; la clave debe cubrirlo además de `signed_at`. */
+/** `anchorTime` (ms, obligatorio): momento del anclaje; la firma no puede ser anterior (ver keys.ts). */
 export function verifyManifestSignature(manifestBytes: Uint8Array, sig: SignatureFile, keys: readonly KeyRecord[], anchorTime: number): SignatureCheck {
   if (sig.algorithm !== 'Ed25519') return { status: 'fail', reason: 'unsupported_algorithm' };
   const sel = selectKey(keys, sig.key_id, sig.signed_at, anchorTime);

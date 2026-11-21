@@ -58,13 +58,16 @@ export function inPeriod(at: string | number, from: string | null, to: string | 
 
 export type KeySelection =
   | { ok: true; key: KeyRecord; publicKey: Uint8Array }
-  | { ok: false; reason: 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'key_compromised' };
+  | { ok: false; reason: 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'key_compromised' | 'signed_before_anchoring' };
 
 /**
- * `signedAt` viene del archivo de firma y NO está firmado: por eso, el periodo de la clave también
- * debe cubrir el momento del anclaje (`anchorTime`, ms, OBLIGATORIO: el block_timestamp firmado en
- * el manifiesto, que el verificador contrasta on-chain). Una clave retirada no puede "fecharse hacia atrás" para firmar evidencia
- * anclada después de su retiro. Una clave COMPROMISED no vale nunca.
+ * `signedAt` viene del archivo de firma y NO está firmado. Reglas:
+ *   - la clave debe estar vigente en `signedAt` (valid_from ≤ signedAt < valid_to);
+ *   - la firma no puede ser anterior al anclaje que describe (`anchorTime` ≤ signedAt; `anchorTime`
+ *     en ms es el block_timestamp firmado en el manifiesto, que el verificador contrasta on-chain).
+ *     Así una clave retirada no puede firmar evidencia anclada DESPUÉS de su retiro, y una rotación
+ *     legítima (anclado con la clave vieja vigente, firmado luego con la nueva) sigue validando;
+ *   - una clave COMPROMISED no vale nunca.
  */
 export function selectKey(keys: readonly KeyRecord[], keyId: string, signedAt: string, anchorTime: number): KeySelection {
   const named = keys.filter((k) => k.key_id === keyId);
@@ -78,9 +81,8 @@ export function selectKey(keys: readonly KeyRecord[], keyId: string, signedAt: s
   });
   if (!genuine.length) return { ok: false, reason: 'key_id_mismatch' };
   if (genuine.some((k) => k.status === 'COMPROMISED')) return { ok: false, reason: 'key_compromised' };
-  const key = genuine.find(
-    (k) => inPeriod(signedAt, k.valid_from, k.valid_to) && inPeriod(anchorTime, k.valid_from, k.valid_to),
-  );
+  const key = genuine.find((k) => inPeriod(signedAt, k.valid_from, k.valid_to));
   if (!key) return { ok: false, reason: 'key_out_of_period' };
+  if (!(Number.isFinite(anchorTime) && anchorTime <= Date.parse(signedAt))) return { ok: false, reason: 'signed_before_anchoring' };
   return { ok: true, key, publicKey: publicKeyFromPem(key.public_key_pem) };
 }

@@ -72,17 +72,24 @@ describe('verifyManifestSignature', () => {
     expect(verifyManifestSignature(s.bytes, s.sig, [other.record], ANCHOR)).toMatchObject({ status: 'fail', reason: 'unknown_key' });
   });
 
-  it('signed_at no está firmado: la clave también debe cubrir el momento del anclaje (anchorTime)', () => {
+  it('signed_at no está firmado: una firma no puede ser anterior al anclaje que describe', () => {
     const retired = makeKey('2026-01-01T00:00:00.000Z', '2026-03-01T00:00:00.000Z');
-    // Un atacante con la clave retirada fecha la firma dentro del periodo, pero el anclaje es posterior.
+    // Quien tuviera la clave retirada no puede "fechar hacia atrás" evidencia anclada después del retiro.
     const s = signed(retired, '2026-02-01T00:00:00.000Z');
     const anchoredAfterRetirement = Date.parse('2026-05-01T00:00:00.000Z');
     expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], anchoredAfterRetirement)).toMatchObject({
       status: 'fail',
-      reason: 'key_out_of_period',
+      reason: 'signed_before_anchoring',
     });
     const anchoredInside = Date.parse('2026-01-15T00:00:00.000Z');
     expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], anchoredInside).status).toBe('pass');
+  });
+
+  it('rotación de clave: anclado en el periodo de la clave vieja y firmado después con la nueva → válido', () => {
+    const old = makeKey('2026-01-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z');
+    const next = makeKey('2026-06-01T00:00:00.000Z', null);
+    const s = signed(next, '2026-07-01T00:00:00.000Z');
+    expect(verifyManifestSignature(s.bytes, s.sig, [old.record, next.record], Date.parse('2026-02-01T00:00:00.000Z')).status).toBe('pass');
   });
 
   it('acepta bytes de otro "realm" (iframe, jsdom, vm): los copia antes de verificar', () => {

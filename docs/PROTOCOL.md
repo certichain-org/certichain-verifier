@@ -122,8 +122,10 @@ The manifest is signed **once**, after the block is final, and never re-signed.
 1. Read the package safely (§6).
 2. Parse the manifest; require `protocol` and `protocol_version`; validate every field.
 3. Verify the Ed25519 signature over the exact bytes of `manifest.json` with the key whose `key_id`
-   matches and whose validity period covers **both** `signed_at` and the anchoring time
-   (`blockchain.block_timestamp`, which step 6 checks against the real block).
+   matches and whose validity period covers `signed_at`. The signature cannot predate the anchoring
+   it describes: `blockchain.block_timestamp` (checked against the real block in step 6) must be
+   ≤ `signed_at`. A retired key therefore cannot sign evidence anchored after its retirement, while
+   evidence anchored under an old key and signed after a rotation with the new key stays valid.
 4. Compute the SHA-256 of the original file locally and compare with `integrity.hash`.
 5. Recompute `metadataHash` (§5) from the manifest.
 6. Query an RPC endpoint of your choice: `eth_chainId` must be the expected chain; the receipt must
