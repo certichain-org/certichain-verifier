@@ -61,12 +61,12 @@ export type KeySelection =
   | { ok: false; reason: 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'key_compromised' };
 
 /**
- * `signedAt` viene del archivo de firma y NO está firmado: por eso, si se conoce el momento del
- * anclaje (`anchorTime`, ms; el block_timestamp que se comprueba on-chain), el periodo de la clave
- * también debe cubrirlo. Una clave retirada no puede "fecharse hacia atrás" para firmar evidencia
+ * `signedAt` viene del archivo de firma y NO está firmado: por eso, el periodo de la clave también
+ * debe cubrir el momento del anclaje (`anchorTime`, ms, OBLIGATORIO: el block_timestamp firmado en
+ * el manifiesto, que el verificador contrasta on-chain). Una clave retirada no puede "fecharse hacia atrás" para firmar evidencia
  * anclada después de su retiro. Una clave COMPROMISED no vale nunca.
  */
-export function selectKey(keys: readonly KeyRecord[], keyId: string, signedAt: string, anchorTime?: number): KeySelection {
+export function selectKey(keys: readonly KeyRecord[], keyId: string, signedAt: string, anchorTime: number): KeySelection {
   const named = keys.filter((k) => k.key_id === keyId);
   if (!named.length) return { ok: false, reason: 'unknown_key' };
   const genuine = named.filter((k) => {
@@ -79,7 +79,7 @@ export function selectKey(keys: readonly KeyRecord[], keyId: string, signedAt: s
   if (!genuine.length) return { ok: false, reason: 'key_id_mismatch' };
   if (genuine.some((k) => k.status === 'COMPROMISED')) return { ok: false, reason: 'key_compromised' };
   const key = genuine.find(
-    (k) => inPeriod(signedAt, k.valid_from, k.valid_to) && (anchorTime === undefined || inPeriod(anchorTime, k.valid_from, k.valid_to)),
+    (k) => inPeriod(signedAt, k.valid_from, k.valid_to) && inPeriod(anchorTime, k.valid_from, k.valid_to),
   );
   if (!key) return { ok: false, reason: 'key_out_of_period' };
   return { ok: true, key, publicKey: publicKeyFromPem(key.public_key_pem) };

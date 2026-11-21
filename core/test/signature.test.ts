@@ -6,6 +6,8 @@ import { jcsBytes, makeKey, sampleManifest } from './helpers.ts';
 
 const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
 
+const ANCHOR = Date.parse('2026-05-31T00:00:00.000Z');
+
 function signed(key = makeKey(), signedAt = '2026-06-01T00:00:00.000Z') {
   const bytes = jcsBytes(sampleManifest());
   const sig = { algorithm: 'Ed25519', key_id: key.keyId, signed_at: signedAt, signature: b64(key.sign(bytes)) };
@@ -26,47 +28,47 @@ describe('claves', () => {
 
   it('selectKey exige key_id y periodo valid_from ≤ signed_at < valid_to', () => {
     const a = makeKey('2026-01-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z');
-    expect(selectKey([a.record], a.keyId, '2026-03-01T00:00:00.000Z')).toMatchObject({ ok: true });
-    expect(selectKey([a.record], a.keyId, '2026-06-01T00:00:00.000Z')).toMatchObject({ ok: false, reason: 'key_out_of_period' });
-    expect(selectKey([a.record], a.keyId, '2025-12-31T23:59:59.000Z')).toMatchObject({ ok: false, reason: 'key_out_of_period' });
-    expect(selectKey([a.record], a.keyId, 'ayer')).toMatchObject({ ok: false, reason: 'key_out_of_period' });
-    expect(selectKey([a.record], 'ed25519:0000000000000000', '2026-03-01T00:00:00.000Z')).toMatchObject({ ok: false, reason: 'unknown_key' });
+    expect(selectKey([a.record], a.keyId, '2026-03-01T00:00:00.000Z', Date.parse('2026-02-01T00:00:00.000Z'))).toMatchObject({ ok: true });
+    expect(selectKey([a.record], a.keyId, '2026-06-01T00:00:00.000Z', Date.parse('2026-02-01T00:00:00.000Z'))).toMatchObject({ ok: false, reason: 'key_out_of_period' });
+    expect(selectKey([a.record], a.keyId, '2025-12-31T23:59:59.000Z', Date.parse('2026-02-01T00:00:00.000Z'))).toMatchObject({ ok: false, reason: 'key_out_of_period' });
+    expect(selectKey([a.record], a.keyId, 'ayer', Date.parse('2026-02-01T00:00:00.000Z'))).toMatchObject({ ok: false, reason: 'key_out_of_period' });
+    expect(selectKey([a.record], 'ed25519:0000000000000000', '2026-03-01T00:00:00.000Z', ANCHOR)).toMatchObject({ ok: false, reason: 'unknown_key' });
   });
 
   it('selectKey rechaza un registro cuyo key_id no corresponde a su PEM', () => {
     const a = makeKey();
     const b = makeKey();
     const forged = { ...b.record, key_id: a.keyId };
-    expect(selectKey([forged], a.keyId, '2026-03-01T00:00:00.000Z')).toMatchObject({ ok: false, reason: 'key_id_mismatch' });
+    expect(selectKey([forged], a.keyId, '2026-03-01T00:00:00.000Z', ANCHOR)).toMatchObject({ ok: false, reason: 'key_id_mismatch' });
   });
 });
 
 describe('verifyManifestSignature', () => {
   it('pasa con la clave correcta', () => {
     const { bytes, sig, key } = signed();
-    expect(verifyManifestSignature(bytes, sig, [key.record]).status).toBe('pass');
+    expect(verifyManifestSignature(bytes, sig, [key.record], ANCHOR).status).toBe('pass');
   });
 
   it('falla si se altera un byte del manifiesto', () => {
     const { bytes, sig, key } = signed();
     const t = bytes.slice();
     t[20] = t[20]! ^ 1;
-    expect(verifyManifestSignature(t, sig, [key.record])).toMatchObject({ status: 'fail', reason: 'bad_signature' });
+    expect(verifyManifestSignature(t, sig, [key.record], ANCHOR)).toMatchObject({ status: 'fail', reason: 'bad_signature' });
   });
 
   it('falla si se altera un byte de la firma', () => {
     const { bytes, sig, key } = signed();
     const raw = Buffer.from(sig.signature, 'base64');
     raw[5] = raw[5]! ^ 1;
-    expect(verifyManifestSignature(bytes, { ...sig, signature: raw.toString('base64') }, [key.record]).status).toBe('fail');
+    expect(verifyManifestSignature(bytes, { ...sig, signature: raw.toString('base64') }, [key.record], ANCHOR).status).toBe('fail');
   });
 
   it('falla con una clave de otro periodo o desconocida', () => {
     const old = makeKey('2025-01-01T00:00:00.000Z', '2025-12-31T00:00:00.000Z');
     const s = signed(old);
-    expect(verifyManifestSignature(s.bytes, s.sig, [old.record])).toMatchObject({ status: 'fail', reason: 'key_out_of_period' });
+    expect(verifyManifestSignature(s.bytes, s.sig, [old.record], ANCHOR)).toMatchObject({ status: 'fail', reason: 'key_out_of_period' });
     const other = makeKey();
-    expect(verifyManifestSignature(s.bytes, s.sig, [other.record])).toMatchObject({ status: 'fail', reason: 'unknown_key' });
+    expect(verifyManifestSignature(s.bytes, s.sig, [other.record], ANCHOR)).toMatchObject({ status: 'fail', reason: 'unknown_key' });
   });
 
   it('signed_at no está firmado: la clave también debe cubrir el momento del anclaje (anchorTime)', () => {
@@ -74,24 +76,23 @@ describe('verifyManifestSignature', () => {
     // Un atacante con la clave retirada fecha la firma dentro del periodo, pero el anclaje es posterior.
     const s = signed(retired, '2026-02-01T00:00:00.000Z');
     const anchoredAfterRetirement = Date.parse('2026-05-01T00:00:00.000Z');
-    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record])).toMatchObject({ status: 'pass' });
-    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], { anchorTime: anchoredAfterRetirement })).toMatchObject({
+    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], anchoredAfterRetirement)).toMatchObject({
       status: 'fail',
       reason: 'key_out_of_period',
     });
     const anchoredInside = Date.parse('2026-01-15T00:00:00.000Z');
-    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], { anchorTime: anchoredInside }).status).toBe('pass');
+    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], anchoredInside).status).toBe('pass');
   });
 
   it('una clave marcada COMPROMISED no vale en ningún momento', () => {
     const k = makeKey();
     const s = signed(k);
-    expect(verifyManifestSignature(s.bytes, s.sig, [{ ...k.record, status: 'COMPROMISED' }])).toMatchObject({ status: 'fail', reason: 'key_compromised' });
+    expect(verifyManifestSignature(s.bytes, s.sig, [{ ...k.record, status: 'COMPROMISED' }], ANCHOR)).toMatchObject({ status: 'fail', reason: 'key_compromised' });
   });
 
   it('falla con un algoritmo distinto de Ed25519 o una firma mal formada', () => {
     const { bytes, sig, key } = signed();
-    expect(verifyManifestSignature(bytes, { ...sig, algorithm: 'RSA' }, [key.record]).status).toBe('fail');
-    expect(verifyManifestSignature(bytes, { ...sig, signature: '###' }, [key.record]).status).toBe('fail');
+    expect(verifyManifestSignature(bytes, { ...sig, algorithm: 'RSA' }, [key.record], ANCHOR).status).toBe('fail');
+    expect(verifyManifestSignature(bytes, { ...sig, signature: '###' }, [key.record], ANCHOR).status).toBe('fail');
   });
 });

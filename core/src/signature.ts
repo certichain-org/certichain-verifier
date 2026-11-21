@@ -20,15 +20,10 @@ export type SignatureCheck =
       reason: 'unsupported_algorithm' | 'malformed_signature' | 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'key_compromised' | 'bad_signature';
     };
 
-/** `anchorTime` (ms): momento del anclaje on-chain; la clave debe cubrirlo además de `signed_at`. */
-export function verifyManifestSignature(
-  manifestBytes: Uint8Array,
-  sig: SignatureFile,
-  keys: readonly KeyRecord[],
-  opts: { anchorTime?: number } = {},
-): SignatureCheck {
+/** `anchorTime` (ms, obligatorio): momento del anclaje; la clave debe cubrirlo además de `signed_at`. */
+export function verifyManifestSignature(manifestBytes: Uint8Array, sig: SignatureFile, keys: readonly KeyRecord[], anchorTime: number): SignatureCheck {
   if (sig.algorithm !== 'Ed25519') return { status: 'fail', reason: 'unsupported_algorithm' };
-  const sel = selectKey(keys, sig.key_id, sig.signed_at, opts.anchorTime);
+  const sel = selectKey(keys, sig.key_id, sig.signed_at, anchorTime);
   if (!sel.ok) return { status: 'fail', reason: sel.reason };
   let raw: Uint8Array;
   try {
