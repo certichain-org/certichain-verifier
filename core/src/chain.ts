@@ -166,20 +166,18 @@ export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, c
     }
 
     // Estado ACTUAL en el contrato: revocación y coherencia con el evento.
-    const exists = (out: string) => {
+    // Se pregunta a TODOS los nodos: uno atrasado que aún lo ve ACTIVO no puede ocultar una
+    // revocación que otro ya ve (revisor de seguridad). Basta un "revocado" para fallar.
+    const answers = await rpc.callAll<string>('eth_call', [{ to: expected.contract, data: encodeVerifyCall(claim.uci) }, 'latest']);
+    const views = answers.flatMap((raw) => {
       try {
-        return decodeVerifyResult(out).exists;
+        return [decodeVerifyResult(raw)];
       } catch {
-        return false;
+        return [];
       }
-    };
-    const raw = await rpc.callFirst<string>('eth_call', [{ to: expected.contract, data: encodeVerifyCall(claim.uci) }, 'latest'], exists);
-    let view: ReturnType<typeof decodeVerifyResult>;
-    try {
-      view = decodeVerifyResult(raw);
-    } catch {
-      throw new RpcUnavailableError(['undecodable eth_call result']);
-    }
+    });
+    if (!views.length) throw new RpcUnavailableError(['no decodable eth_call result']);
+    const view = views.find((v) => v.exists && v.status !== STATUS_ACTIVE) ?? views.find((v) => v.exists) ?? views[0]!;
     const anchoredAt = facts.blockNumber ?? claim.blockNumber ?? null;
     if (!view.exists && anchoredAt != null && nodesBehind(await maxHead(rpc), anchoredAt)) throw new RpcUnavailableError(['nodes behind the anchoring block']);
     if (!view.exists) set('revocation', 'fail', 'not_registered');

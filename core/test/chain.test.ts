@@ -250,6 +250,13 @@ describe('revisión final I2/M2: un nodo atrasado o roto nunca produce "inválid
     expect(byId(checks, 'revocation')?.status).toBe('unavailable');
   });
 
+  it('revocación: un nodo atrasado que aún lo ve ACTIVO no oculta la revocación que ve otro nodo', async () => {
+    const res = rec.verifyCall.result;
+    const revoked = `${res.slice(0, 66)}${'1'.padStart(64, '0')}${res.slice(130)}`;
+    const { checks } = await multi({ 'https://stale.test': {}, 'https://fresh.test': { verifyResult: revoked } });
+    expect(failures(checks)).toContain('revocation:revoked');
+  });
+
   it('M2: un nodo que devuelve un recibo de OTRA transacción o un log indescifrable → unavailable, no fail', async () => {
     const r1 = clone(rec);
     r1.receipt.transactionHash = `0x${'9'.repeat(64)}`;
