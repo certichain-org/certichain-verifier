@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { EVIDENCE_PATHS, readEvidenceZip, ZipError } from '../src/zip.ts';
+import { DEFAULT_ZIP_LIMITS, EVIDENCE_PATHS, readEvidenceZip, ZipError } from '../src/zip.ts';
 
 const ok = () => Object.fromEntries(EVIDENCE_PATHS.map((p) => [p, strToU8(`{"p":"${p}"}`)]));
 const codeOf = (fn: () => unknown) => {
@@ -72,6 +72,24 @@ describe('readEvidenceZip (lectura segura)', () => {
   it('rechaza una entrada que descomprime a un tamaño distinto del declarado', () => {
     const z = zipSync({ 'manifest.json': strToU8(`{"a":"${'x'.repeat(500)}"}`) }, { level: 0 });
     expect(codeOf(() => readEvidenceZip(lieAboutSize(z, 10)))).toMatch(/^(size_mismatch|corrupt)$/);
+  });
+
+  it('revisión final I3: una entrada COMPRIMIDA que miente sobre su tamaño se rechaza rápido (no se trunca en silencio)', () => {
+    const big = zipSync({ 'manifest.json': new Uint8Array(200 * 1024 * 1024) }, { level: 9 });
+    const t0 = Date.now();
+    expect(codeOf(() => readEvidenceZip(lieAboutSize(big, 1000)))).toBe('size_mismatch');
+    expect(Date.now() - t0).toBeLessThan(1500);
+  });
+
+  it('revisión final I3: comprueba el CRC-32 de cada entrada', () => {
+    const z = zipSync({ 'manifest.json': strToU8('{"a":"contenido original del manifiesto"}') }, { level: 0 });
+    const s = Array.from(z, (c) => String.fromCharCode(c)).join('').replace('contenido original', 'contenido 0riginal');
+    expect(codeOf(() => readEvidenceZip(Uint8Array.from(s, (c) => c.charCodeAt(0))))).toBe('crc_mismatch');
+  });
+
+  it('revisión final I3: rechaza un ZIP de entrada mayor que el límite antes de leerlo', () => {
+    expect(codeOf(() => readEvidenceZip(zipSync(ok()), { ...DEFAULT_ZIP_LIMITS, maxZipBytes: 100 }))).toBe('too_large');
+    expect(DEFAULT_ZIP_LIMITS.maxZipBytes).toBe(70 * 1024 * 1024);
   });
 
   it('rechaza bytes que no son un ZIP', () => {
