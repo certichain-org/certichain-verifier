@@ -69,6 +69,26 @@ describe('verifyManifestSignature', () => {
     expect(verifyManifestSignature(s.bytes, s.sig, [other.record])).toMatchObject({ status: 'fail', reason: 'unknown_key' });
   });
 
+  it('signed_at no está firmado: la clave también debe cubrir el momento del anclaje (anchorTime)', () => {
+    const retired = makeKey('2026-01-01T00:00:00.000Z', '2026-03-01T00:00:00.000Z');
+    // Un atacante con la clave retirada fecha la firma dentro del periodo, pero el anclaje es posterior.
+    const s = signed(retired, '2026-02-01T00:00:00.000Z');
+    const anchoredAfterRetirement = Date.parse('2026-05-01T00:00:00.000Z');
+    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record])).toMatchObject({ status: 'pass' });
+    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], { anchorTime: anchoredAfterRetirement })).toMatchObject({
+      status: 'fail',
+      reason: 'key_out_of_period',
+    });
+    const anchoredInside = Date.parse('2026-01-15T00:00:00.000Z');
+    expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], { anchorTime: anchoredInside }).status).toBe('pass');
+  });
+
+  it('una clave marcada COMPROMISED no vale en ningún momento', () => {
+    const k = makeKey();
+    const s = signed(k);
+    expect(verifyManifestSignature(s.bytes, s.sig, [{ ...k.record, status: 'COMPROMISED' }])).toMatchObject({ status: 'fail', reason: 'key_compromised' });
+  });
+
   it('falla con un algoritmo distinto de Ed25519 o una firma mal formada', () => {
     const { bytes, sig, key } = signed();
     expect(verifyManifestSignature(bytes, { ...sig, algorithm: 'RSA' }, [key.record]).status).toBe('fail');

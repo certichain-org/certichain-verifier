@@ -17,12 +17,18 @@ export type SignatureCheck =
   | { status: 'pass'; keyId: string }
   | {
       status: 'fail';
-      reason: 'unsupported_algorithm' | 'malformed_signature' | 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'bad_signature';
+      reason: 'unsupported_algorithm' | 'malformed_signature' | 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'key_compromised' | 'bad_signature';
     };
 
-export function verifyManifestSignature(manifestBytes: Uint8Array, sig: SignatureFile, keys: readonly KeyRecord[]): SignatureCheck {
+/** `anchorTime` (ms): momento del anclaje on-chain; la clave debe cubrirlo además de `signed_at`. */
+export function verifyManifestSignature(
+  manifestBytes: Uint8Array,
+  sig: SignatureFile,
+  keys: readonly KeyRecord[],
+  opts: { anchorTime?: number } = {},
+): SignatureCheck {
   if (sig.algorithm !== 'Ed25519') return { status: 'fail', reason: 'unsupported_algorithm' };
-  const sel = selectKey(keys, sig.key_id, sig.signed_at);
+  const sel = selectKey(keys, sig.key_id, sig.signed_at, opts.anchorTime);
   if (!sel.ok) return { status: 'fail', reason: sel.reason };
   let raw: Uint8Array;
   try {
