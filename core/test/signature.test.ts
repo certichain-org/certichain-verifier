@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { keyIdFromPem, publicKeyFromPem, selectKey } from '../src/keys.ts';
 import { verifyManifestSignature } from '../src/signature.ts';
@@ -82,6 +83,13 @@ describe('verifyManifestSignature', () => {
     });
     const anchoredInside = Date.parse('2026-01-15T00:00:00.000Z');
     expect(verifyManifestSignature(s.bytes, s.sig, [retired.record], anchoredInside).status).toBe('pass');
+  });
+
+  it('acepta bytes de otro "realm" (iframe, jsdom, vm): los copia antes de verificar', () => {
+    const { bytes, sig, key } = signed();
+    const foreign = runInNewContext('(b) => new Uint8Array(b)', {})(Array.from(bytes)) as Uint8Array;
+    expect(foreign instanceof Uint8Array).toBe(false);
+    expect(verifyManifestSignature(foreign, sig, [key.record], ANCHOR).status).toBe('pass');
   });
 
   it('una clave marcada COMPROMISED no vale en ningún momento', () => {
