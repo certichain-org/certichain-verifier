@@ -3,7 +3,7 @@
  * Todo el texto de datos se inserta con `textContent` (nunca innerHTML).
  */
 
-import { DEFAULT_POLYGON_RPCS, verify, type CheckStatus, type ExpectedIdentity, type VerifyResult, type VerifyState } from '../../core/src/index.ts';
+import { DEFAULT_POLYGON_RPCS, DEFAULT_ZIP_LIMITS, verify, type CheckStatus, type ExpectedIdentity, type VerifyResult, type VerifyState } from '../../core/src/index.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -86,6 +86,10 @@ async function onSubmit(e?: Event): Promise<void> {
     expected = idText ? (JSON.parse(idText) as ExpectedIdentity) : undefined;
   } catch {
     progress.textContent = 'The expected identity is not valid JSON.';
+    return;
+  }
+  if (zip && zip.size > DEFAULT_ZIP_LIMITS.maxZipBytes) {
+    progress.textContent = 'The Evidence Package is too large (more than 70 MB): it is not a CertiChain package.';
     return;
   }
   btn.disabled = true;

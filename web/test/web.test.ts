@@ -70,6 +70,26 @@ describe('web/ — prueba de humo (jsdom)', () => {
     expect(doc.getElementById('result')!.dataset.state).toBe('MISMATCH');
   });
 
+  it('revisión final I3: un ZIP de más de 70 MB se rechaza sin leerlo', async () => {
+    const { html } = await buildWeb({ write: false });
+    const dom = new JSDOM(html, {
+      runScripts: 'dangerously',
+      beforeParse(win: any) {
+        Object.assign(win, { TextEncoder, TextDecoder, Blob, File, Response, URL, AbortController, DOMException, atob, btoa });
+      },
+    });
+    const doc = dom.window.document;
+    let read = false;
+    const huge = new File(['x'], 'huge.zip');
+    Object.defineProperty(huge, 'size', { value: 80 * 1024 * 1024 });
+    Object.defineProperty(huge, 'arrayBuffer', { value: async () => { read = true; return new ArrayBuffer(0); } });
+    Object.defineProperty(doc.getElementById('zip'), 'files', { value: [huge] });
+    (doc.getElementById('verify') as HTMLButtonElement).click();
+    for (let i = 0; i < 50 && !/too large/i.test(doc.getElementById('progress')!.textContent ?? ''); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(doc.getElementById('progress')!.textContent).toMatch(/too large/i);
+    expect(read).toBe(false);
+  });
+
   it('red caída → "not proof of invalidity"', async () => {
     const doc = await runPage('packages/valid.zip', 'files/original.txt', null);
     expect(doc.getElementById('result')!.dataset.state).toBe('MATCH_CHAIN_NOT_REFRESHED');
