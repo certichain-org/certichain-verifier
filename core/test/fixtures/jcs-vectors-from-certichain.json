@@ -1,0 +1,71 @@
+[
+ {
+  "manifest": {
+   "protocol": "CertiChain-Evidence",
+   "protocol_version": "1.0",
+   "certificate_id": "CC-0123456789ABCDEF",
+   "file": {
+    "name": "Contrato «ñ» € 😀 \u0007.pdf",
+    "extension": "pdf",
+    "mime_type": "application/pdf",
+    "detected_type": "pdf",
+    "size_bytes": 123456
+   },
+   "integrity": {
+    "algorithm": "SHA-256",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "blockchain": {
+    "network": "polygon",
+    "chain_id": 137,
+    "contract_address": "0x7397DAa4150539E8a0Ee65EF6A04F149EDd34644",
+    "transaction_hash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "block_number": 97682714,
+    "block_timestamp": 1795197600
+   },
+   "registration": {
+    "status": "finalized",
+    "registered_at": "2026-11-20T18:00:00.000Z"
+   },
+   "verification_url": "https://certichain.org/verify/CC-0123456789ABCDEF"
+  },
+  "jcs": "{\"blockchain\":{\"block_number\":97682714,\"block_timestamp\":1795197600,\"chain_id\":137,\"contract_address\":\"0x7397DAa4150539E8a0Ee65EF6A04F149EDd34644\",\"network\":\"polygon\",\"transaction_hash\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"certificate_id\":\"CC-0123456789ABCDEF\",\"file\":{\"detected_type\":\"pdf\",\"extension\":\"pdf\",\"mime_type\":\"application/pdf\",\"name\":\"Contrato «ñ» € 😀 \\u0007.pdf\",\"size_bytes\":123456},\"integrity\":{\"algorithm\":\"SHA-256\",\"hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"protocol\":\"CertiChain-Evidence\",\"protocol_version\":\"1.0\",\"registration\":{\"registered_at\":\"2026-11-20T18:00:00.000Z\",\"status\":\"finalized\"},\"verification_url\":\"https://certichain.org/verify/CC-0123456789ABCDEF\"}",
+  "metadataHash": "c89d32df827e1a222884a34c5320091468318c59c13d75b7bcb478dc195c95e6"
+ },
+ {
+  "manifest": {
+   "protocol": "CertiChain-Evidence",
+   "protocol_version": "1.0",
+   "certificate_id": "CC-0123456789ABCDEF",
+   "file": {
+    "name": null,
+    "extension": "pdf",
+    "mime_type": "application/pdf",
+    "detected_type": "pdf",
+    "size_bytes": 123456
+   },
+   "integrity": {
+    "algorithm": "SHA-256",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "blockchain": {
+    "network": "polygon",
+    "chain_id": 137,
+    "contract_address": "0x7397DAa4150539E8a0Ee65EF6A04F149EDd34644",
+    "transaction_hash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "block_number": 97682714,
+    "block_timestamp": 1795197600
+   },
+   "registration": {
+    "status": "finalized",
+    "registered_at": "2026-11-20T18:00:00.000Z"
+   },
+   "verification_url": "https://certichain.org/verify/CC-0123456789ABCDEF",
+   "declared_validity": {
+    "valid_until": "2027-12-31"
+   }
+  },
+  "jcs": "{\"blockchain\":{\"block_number\":97682714,\"block_timestamp\":1795197600,\"chain_id\":137,\"contract_address\":\"0x7397DAa4150539E8a0Ee65EF6A04F149EDd34644\",\"network\":\"polygon\",\"transaction_hash\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"certificate_id\":\"CC-0123456789ABCDEF\",\"declared_validity\":{\"valid_until\":\"2027-12-31\"},\"file\":{\"detected_type\":\"pdf\",\"extension\":\"pdf\",\"mime_type\":\"application/pdf\",\"name\":null,\"size_bytes\":123456},\"integrity\":{\"algorithm\":\"SHA-256\",\"hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"protocol\":\"CertiChain-Evidence\",\"protocol_version\":\"1.0\",\"registration\":{\"registered_at\":\"2026-11-20T18:00:00.000Z\",\"status\":\"finalized\"},\"verification_url\":\"https://certichain.org/verify/CC-0123456789ABCDEF\"}",
+  "metadataHash": "df83d2a16d07aa277a5f5904f96d461cd393a3b5747181eff16dfc360c8cee46"
+ }
+]

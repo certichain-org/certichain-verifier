@@ -1,0 +1,41 @@
+/**
+ * signature.ts — Firma Ed25519 del manifiesto (`signatures/manifest.sig`) sobre los bytes EXACTOS
+ * de `manifest.json`, con la clave histórica que corresponde (keys.ts).
+ */
+
+import { ed25519 } from '@noble/curves/ed25519';
+import { base64ToBytes, selectKey, type KeyRecord } from './keys.ts';
+
+export interface SignatureFile {
+  algorithm: string;
+  key_id: string;
+  signed_at: string;
+  signature: string; // base64
+}
+
+export type SignatureCheck =
+  | { status: 'pass'; keyId: string }
+  | {
+      status: 'fail';
+      reason: 'unsupported_algorithm' | 'malformed_signature' | 'unknown_key' | 'key_id_mismatch' | 'key_out_of_period' | 'bad_signature';
+    };
+
+export function verifyManifestSignature(manifestBytes: Uint8Array, sig: SignatureFile, keys: readonly KeyRecord[]): SignatureCheck {
+  if (sig.algorithm !== 'Ed25519') return { status: 'fail', reason: 'unsupported_algorithm' };
+  const sel = selectKey(keys, sig.key_id, sig.signed_at);
+  if (!sel.ok) return { status: 'fail', reason: sel.reason };
+  let raw: Uint8Array;
+  try {
+    raw = base64ToBytes(sig.signature);
+  } catch {
+    return { status: 'fail', reason: 'malformed_signature' };
+  }
+  if (raw.length !== 64) return { status: 'fail', reason: 'malformed_signature' };
+  let ok = false;
+  try {
+    ok = ed25519.verify(raw, manifestBytes, sel.publicKey);
+  } catch {
+    ok = false;
+  }
+  return ok ? { status: 'pass', keyId: sel.key.key_id } : { status: 'fail', reason: 'bad_signature' };
+}

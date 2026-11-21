@@ -1,0 +1,27 @@
+{
+  "name": "certichain-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent, open source verifier for CertiChain Evidence Packages (CertiChain-Evidence protocol v1.0).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "build:web": "node web/build.mjs",
+    "check": "npm run typecheck && npm test && npm run build:web"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.2.0",
+    "@noble/hashes": "^1.8.0",
+    "fflate": "^0.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.27.4",
+    "jsdom": "^25.0.1",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.0"
+  },
+  "engines": { "node": ">=20" }
+}
