@@ -4,7 +4,7 @@
  */
 
 import { ed25519 } from '@noble/curves/ed25519';
-import { base64ToBytes, selectKey, type KeyRecord } from './keys.ts';
+import { base64ToBytes, selectKey, type KeyRecord, type KeySelection } from './keys.ts';
 
 export interface SignatureFile {
   algorithm: string;
@@ -24,7 +24,9 @@ export type SignatureCheck =
 export function verifyManifestSignature(manifestBytes: Uint8Array, sig: SignatureFile, keys: readonly KeyRecord[], anchorTime: number): SignatureCheck {
   if (sig.algorithm !== 'Ed25519') return { status: 'fail', reason: 'unsupported_algorithm' };
   const sel = selectKey(keys, sig.key_id, sig.signed_at, anchorTime);
-  if (!sel.ok) return { status: 'fail', reason: sel.reason };
+  // Cast explícito: también compila en proyectos sin `strict` (que no estrechan uniones por booleano).
+  if (!sel.ok) return { status: 'fail', reason: (sel as Extract<KeySelection, { ok: false }>).reason };
+  const chosen = sel as Extract<KeySelection, { ok: true }>;
   let raw: Uint8Array;
   try {
     raw = base64ToBytes(sig.signature);
@@ -34,9 +36,9 @@ export function verifyManifestSignature(manifestBytes: Uint8Array, sig: Signatur
   if (raw.length !== 64) return { status: 'fail', reason: 'malformed_signature' };
   let ok = false;
   try {
-    ok = ed25519.verify(raw, manifestBytes, sel.publicKey);
+    ok = ed25519.verify(raw, manifestBytes, chosen.publicKey);
   } catch {
     ok = false;
   }
-  return ok ? { status: 'pass', keyId: sel.key.key_id } : { status: 'fail', reason: 'bad_signature' };
+  return ok ? { status: 'pass', keyId: chosen.key.key_id } : { status: 'fail', reason: 'bad_signature' };
 }
