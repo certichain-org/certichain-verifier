@@ -23,6 +23,8 @@ function fakeFetch(r: Rec | null, opts: { chainId?: string; finalized?: string; 
       switch (body.method) {
         case 'eth_chainId':
           return opts.chainId ?? r.chainId;
+        case 'eth_blockNumber':
+          return '0x5d28600';
         case 'eth_getTransactionReceipt':
           return 'receipt' in opts ? opts.receipt : r.receipt;
         case 'eth_getBlockByNumber':
@@ -196,6 +198,61 @@ describe('checkOnchain', () => {
     const { checks } = await run(rec, { finalized: '0x5d28519' });
     expect(byId(checks, 'finality')?.status).toBe('pending');
     expect(failures(checks)).toEqual([]);
+  });
+});
+
+/** Varios nodos: cada uno con su propia "vista" de la cadena (para simular un nodo atrasado o roto). */
+function multiFetch(views: Record<string, Parameters<typeof fakeFetch>[1] & { head?: string; base?: Rec }>) {
+  return (async (url: string, init: RequestInit) => {
+    const v = views[url]!;
+    const body = JSON.parse(String(init.body));
+    if (body.method === 'eth_blockNumber') return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: v.head ?? '0x5d28600' }));
+    return fakeFetch(v.base ?? rec, v)(url, init);
+  }) as unknown as typeof fetch;
+}
+const multi = (views: Parameters<typeof multiFetch>[0], c: OnchainClaim = claim) =>
+  checkOnchain(createRpcClient({ urls: Object.keys(views), fetch: multiFetch(views), timeoutMs: 200 }), DEFAULT_IDENTITY, c);
+const LAGGING_VIEW = `0x${'0'.repeat(64 * 7)}`;
+
+describe('revisión final I2/M2: un nodo atrasado o roto nunca produce "inválido" (AC-13)', () => {
+  it('el primer nodo aún no tiene el recibo y el segundo sí → pasa', async () => {
+    const { checks } = await multi({ 'https://lag.test': { receipt: null, verifyResult: LAGGING_VIEW, head: '0x5d28500' }, 'https://ok.test': {} });
+    expect(failures(checks)).toEqual([]);
+    expect(byId(checks, 'receipt')?.status).toBe('pass');
+    expect(byId(checks, 'revocation')?.status).toBe('pass');
+  });
+
+  it('ningún nodo tiene el recibo y todos están por debajo del bloque declarado → unavailable, no fail', async () => {
+    const { checks } = await multi({ 'https://lag1.test': { receipt: null, head: '0x5d28500' }, 'https://lag2.test': { receipt: null, head: '0x5d28510' } });
+    expect(failures(checks)).toEqual([]);
+    expect(byId(checks, 'receipt')?.status).toBe('unavailable');
+  });
+
+  it('ningún nodo tiene el recibo aunque ya pasaron el bloque declarado → fail tx_not_found', async () => {
+    const { checks } = await multi({ 'https://a.test': { receipt: null }, 'https://b.test': { receipt: null } });
+    expect(failures(checks)).toContain('receipt:tx_not_found');
+  });
+
+  it('eth_call "no existe" en un nodo atrasado y "existe" en otro → pasa', async () => {
+    const { checks } = await multi({ 'https://lag.test': { verifyResult: LAGGING_VIEW }, 'https://ok.test': {} });
+    expect(byId(checks, 'revocation')?.status).toBe('pass');
+  });
+
+  it('eth_call "no existe" en todos, pero ninguno llegó aún al bloque del recibo → unavailable', async () => {
+    const { checks } = await multi({ 'https://a.test': { verifyResult: LAGGING_VIEW, head: '0x5d28510' } });
+    expect(failures(checks)).toEqual([]);
+    expect(byId(checks, 'revocation')?.status).toBe('unavailable');
+  });
+
+  it('M2: un nodo que devuelve un recibo de OTRA transacción o un log indescifrable → unavailable, no fail', async () => {
+    const r1 = clone(rec);
+    r1.receipt.transactionHash = `0x${'9'.repeat(64)}`;
+    expect(failures((await run(r1)).checks)).toEqual([]);
+    const r2 = clone(rec);
+    for (const l of r2.receipt.logs) if (l.topics[0] === TOPIC0) l.data = `0x${'f'.repeat(64 * 5)}`;
+    const { checks } = await run(r2);
+    expect(failures(checks)).toEqual([]);
+    expect(byId(checks, 'event')?.status).toBe('unavailable');
   });
 });
 

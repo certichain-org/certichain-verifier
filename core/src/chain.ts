@@ -59,6 +59,20 @@ const hexNum = (s: unknown) => {
   return n;
 };
 
+/** El bloque más alto que conoce alguno de los nodos (-1 si ninguno contesta). */
+async function maxHead(rpc: RpcClient): Promise<number> {
+  const heads = await rpc.callAll<string>('eth_blockNumber', []);
+  let max = -1;
+  for (const h of heads) {
+    try {
+      max = Math.max(max, hexNum(h));
+    } catch {
+      /* respuesta inválida de ese nodo */
+    }
+  }
+  return max;
+}
+
 const IDS: CheckId[] = ['chain_id', 'contract', 'network', 'receipt', 'event', 'onchain_file_hash', 'metadata_hash', 'issuer', 'finality', 'revocation'];
 
 export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, claim: OnchainClaim): Promise<OnchainResult> {
@@ -81,14 +95,18 @@ export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, c
     facts.chainId = chainId;
     set('chain_id', chainId === expected.chainId ? 'pass' : 'fail', chainId === expected.chainId ? undefined : 'wrong_chain');
 
-    const receipt = await rpc.call<RpcReceipt | null>('eth_getTransactionReceipt', [claim.txHash]);
+    // Un nodo atrasado no tiene la última palabra: se pregunta a los demás (revisión final I2).
+    const receipt = await rpc.callFirst<RpcReceipt | null>('eth_getTransactionReceipt', [claim.txHash], (r) => r != null);
     if (!receipt) {
+      // Si ningún nodo llegó aún al bloque declarado (o no se sabe), es "no disponible", no "inválido".
+      if (claim.blockNumber != null && (await maxHead(rpc)) < claim.blockNumber) throw new RpcUnavailableError(['nodes behind the declared block']);
       set('receipt', 'fail', 'tx_not_found');
     } else {
       const bn = hexNum(receipt.blockNumber);
       facts.blockNumber = bn;
-      if (lower(receipt.transactionHash) !== lower(claim.txHash)) set('receipt', 'fail', 'tx_mismatch');
-      else if (lower(receipt.status) !== '0x1') set('receipt', 'fail', 'tx_failed');
+      // Un recibo de OTRA transacción es un nodo roto, no una prueba inválida (M2).
+      if (lower(receipt.transactionHash) !== lower(claim.txHash)) throw new RpcUnavailableError(['node returned another transaction']);
+      if (lower(receipt.status) !== '0x1') set('receipt', 'fail', 'tx_failed');
       else if (claim.blockNumber != null && claim.blockNumber !== bn) set('receipt', 'fail', 'block_mismatch');
 
       const block = await rpc.call<{ hash: string; timestamp: string } | null>('eth_getBlockByNumber', [receipt.blockNumber, false]);
@@ -108,9 +126,14 @@ export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, c
       } else {
         try {
           ev = decodeRegisteredEvent(logs[0]!);
+        } catch {
+          // El contrato esperado solo emite eventos bien formados: un log indescifrable es un nodo roto (M2).
+          throw new RpcUnavailableError(['undecodable event from the expected contract']);
+        }
+        try {
           facts.logIndex = logs[0]!.logIndex != null ? hexNum(logs[0]!.logIndex) : undefined;
         } catch {
-          set('event', 'fail', 'malformed_event');
+          facts.logIndex = undefined;
         }
       }
       if (ev) {
@@ -131,7 +154,22 @@ export async function checkOnchain(rpc: RpcClient, expected: ExpectedIdentity, c
     }
 
     // Estado ACTUAL en el contrato: revocación y coherencia con el evento.
-    const view = decodeVerifyResult(await rpc.call<string>('eth_call', [{ to: expected.contract, data: encodeVerifyCall(claim.uci) }, 'latest']));
+    const exists = (out: string) => {
+      try {
+        return decodeVerifyResult(out).exists;
+      } catch {
+        return false;
+      }
+    };
+    const raw = await rpc.callFirst<string>('eth_call', [{ to: expected.contract, data: encodeVerifyCall(claim.uci) }, 'latest'], exists);
+    let view: ReturnType<typeof decodeVerifyResult>;
+    try {
+      view = decodeVerifyResult(raw);
+    } catch {
+      throw new RpcUnavailableError(['undecodable eth_call result']);
+    }
+    const anchoredAt = facts.blockNumber ?? claim.blockNumber ?? null;
+    if (!view.exists && anchoredAt != null && (await maxHead(rpc)) < anchoredAt) throw new RpcUnavailableError(['nodes behind the anchoring block']);
     if (!view.exists) set('revocation', 'fail', 'not_registered');
     else if (view.status !== STATUS_ACTIVE) set('revocation', 'fail', 'revoked');
     else if (view.fileHash !== lower(claim.fileHash) || view.metadataHash !== lower(claim.metadataHash)) set('revocation', 'fail', 'state_mismatch');

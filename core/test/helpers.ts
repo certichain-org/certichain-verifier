@@ -52,6 +52,8 @@ export function fixtureFetch(fx: RpcFixture): typeof fetch {
       switch (body.method) {
         case 'eth_chainId':
           return fx.chainId;
+        case 'eth_blockNumber':
+          return '0xffffffff';
         case 'eth_getTransactionReceipt':
           return fx.receipt;
         case 'eth_getBlockByNumber':
