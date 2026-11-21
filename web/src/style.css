@@ -1,0 +1,29 @@
+:root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--accent:#4f46e5;--ok:#047857;--bad:#b91c1c;--warn:#b45309;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--ink:#e5e7eb;--muted:#9ca3af;--line:#1f2937;--accent:#818cf8;--ok:#34d399;--bad:#f87171;--warn:#fbbf24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:2.5rem 1rem 3rem}
+h1{font-size:1.6rem;margin:0 0 .5rem;letter-spacing:-.01em}
+h2{font-size:1.25rem;margin:0 0 .5rem}
+.lead{color:var(--muted);margin:0 0 2rem}
+form,#result{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.25rem}
+#result{margin-top:1.25rem}
+.field{margin:0 0 1.1rem}
+label{display:block;font-weight:600;margin:0 0 .35rem}
+input[type=file],textarea{width:100%;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:10px;padding:.55rem}
+textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem}
+.hint{color:var(--muted);font-size:.875rem;margin:.35rem 0 0}
+details{margin:0 0 1.1rem}
+summary{cursor:pointer;color:var(--muted);margin:0 0 .75rem}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:.65rem 1.2rem;background:var(--accent);color:#fff;cursor:pointer}
+button[disabled]{opacity:.6;cursor:progress}
+#download{background:transparent;color:var(--accent);border:1px solid var(--line);margin-top:1rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#result[data-tone=ok] #state{color:var(--ok)}
+#result[data-tone=bad] #state{color:var(--bad)}
+#result[data-tone=warn] #state{color:var(--warn)}
+#checks{list-style:none;padding:0;margin:1rem 0 0;border-top:1px solid var(--line)}
+#checks li{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-bottom:1px solid var(--line);font-size:.9rem}
+#checks .s{font-weight:600;white-space:nowrap}
+#checks .pass{color:var(--ok)}#checks .fail{color:var(--bad)}#checks .pending,#checks .unavailable{color:var(--warn)}#checks .skipped{color:var(--muted)}
+footer{color:var(--muted);font-size:.8rem;margin-top:2rem;text-align:center}

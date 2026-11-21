@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="referrer" content="no-referrer">
+<title>CertiChain Verifier</title>
+<style>__STYLE__</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>CertiChain Verifier</h1>
+    <p class="lead">Independent verification of a CertiChain Evidence Package. Everything runs in this page: your file never leaves your device, and the blockchain is queried directly — CertiChain's servers are not involved.</p>
+  </header>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <label for="zip">Evidence Package (.zip)</label>
+      <input id="zip" type="file" accept=".zip,application/zip">
+    </div>
+    <div class="field">
+      <label for="file">Original file</label>
+      <input id="file" type="file">
+      <p class="hint">Its SHA-256 fingerprint is computed locally.</p>
+    </div>
+    <details>
+      <summary>Advanced</summary>
+      <div class="field">
+        <label for="rpc">Polygon RPC endpoints (one per line, tried in order)</label>
+        <textarea id="rpc" rows="3" spellcheck="false"></textarea>
+        <p class="hint">Use your own node to avoid sharing your IP address with a public provider.</p>
+      </div>
+      <div class="field">
+        <label for="identity">Expected identity (JSON, optional)</label>
+        <textarea id="identity" rows="4" spellcheck="false" placeholder="Leave empty to require CertiChain's published identity (Polygon, chain 137)."></textarea>
+      </div>
+    </details>
+    <button id="verify" type="submit">Verify</button>
+    <p id="progress" class="hint" aria-live="polite"></p>
+  </form>
+
+  <section id="result" aria-live="polite" hidden>
+    <h2 id="state"></h2>
+    <p id="explain"></p>
+    <p id="validity"></p>
+    <ul id="checks"></ul>
+    <button id="download" type="button" hidden>Download JSON report</button>
+  </section>
+
+  <footer>
+    <p>certichain-verifier · protocol CertiChain-Evidence v1.0 · MIT license</p>
+  </footer>
+</main>
+<script>__SCRIPT__</script>
+</body>
+</html>

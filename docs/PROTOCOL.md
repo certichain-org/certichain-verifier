@@ -1,0 +1,158 @@
+# CertiChain-Evidence protocol — version 1.0
+
+This document specifies how a CertiChain file registration is proven and how anyone can verify
+it **without trusting CertiChain's servers**. The reference implementation is `core/` in this
+repository.
+
+## 1. What is registered
+
+A person registers the **SHA-256 fingerprint** of a file. The file itself is never uploaded.
+CertiChain anchors, in one Polygon transaction per file, the fingerprint and a hash of the
+non-personal metadata, then signs a manifest describing the registration.
+
+Certificate IDs have the form `CC-` followed by 16 uppercase hex characters (`^CC-[0-9A-F]{16}$`).
+
+## 2. Canonical JSON
+
+All signed and hashed JSON uses **RFC 8785 (JCS)**, UTF-8 encoded. Version 1.0 only uses objects,
+arrays, strings, booleans, `null` and integers (safe integers, no fractions, no exponents).
+
+## 3. Expected identity (published, never taken from the package)
+
+| Item | Value |
+|---|---|
+| Network | Polygon PoS |
+| Chain ID | `137` |
+| Registry contract (B2C instance, UUPS proxy) | `0x7397DAa4150539E8a0Ee65EF6A04F149EDd34644` |
+| Event | `ExternalCertificateRegistered(bytes32,string,address,bytes32,bytes32,string,uint48)` |
+| `issuerType` in the event | `CERTICHAIN_B2C` |
+
+**Authorized issuer wallets (history).** An event is accepted only if its `issuer` is listed here
+for the network and contract **and** the block timestamp falls inside `[valid_from, valid_to)`.
+
+| Address | Chain | Contract | valid_from | valid_to |
+|---|---|---|---|---|
+| `0xE46B3ecb0ea056641258428ce2a5b0b395056027` | 137 | `0x7397…4644` | 2026-11-20T00:00:00Z | — |
+
+**Manifest signing keys (history).** Ed25519. `key_id` = `ed25519:` + the first 16 hex characters
+of the SHA-256 of the key's DER SubjectPublicKeyInfo.
+
+| key_id | Public key (PEM) | valid_from | valid_to |
+|---|---|---|---|
+| `ed25519:c6b3334ff402a4dd` | `MCowBQYDK2VwAyEAqwIWelDH6QItmBmzqNW2US1g2359glRSWBEMwSX/rxw=` | 2026-11-20T00:00:00Z | — |
+
+Rotation: the current entry gets a `valid_to` and a new entry is **added**; entries are never
+removed, so older evidence keeps verifying with the key or wallet of its time. A key marked
+`COMPROMISED` is rejected at every time. CertiChain also publishes this history at
+`https://certichain.org/.well-known/certichain-keys.json`; the values in this document (and in
+`core/src/identity.ts`) are the verifier's own reference.
+
+## 4. On-chain record
+
+One transaction per file calls `registerExternalCertificate(uci, fileHash, metadataHash, "CERTICHAIN_B2C")`
+and emits:
+
+```
+event ExternalCertificateRegistered(
+  bytes32 indexed uciHash,      // keccak256(utf8(uci))
+  string  uci,
+  address indexed issuer,
+  bytes32 fileHash,             // SHA-256 of the file
+  bytes32 metadataHash,         // §5
+  string  issuerType,           // "CERTICHAIN_B2C"
+  uint48  timestamp             // block timestamp
+)
+```
+
+Current status (revocation) is read with the view
+`verifyExternalCertificate(string uci) returns (bool exists, uint8 status, bytes32 fileHash, bytes32 metadataHash, bytes32 issuerTypeHash, uint48 issuedAt, address issuer)`;
+`status` `0` = ACTIVE, `1` = REVOKED.
+
+## 5. Metadata hash (no personal data)
+
+```
+metadataHash = SHA-256( JCS({
+  "protocol": "CertiChain-Evidence",
+  "protocol_version": "1.0",
+  "certificate_id": <uci>,
+  "integrity": { "algorithm": "SHA-256", "hash": <file sha256, 64 lowercase hex> },
+  "size_bytes": <integer>,
+  "declared_validity": { "valid_until": "YYYY-MM-DD" }      // only if a validity was declared
+}) )
+```
+
+## 6. Evidence Package (`{UCI}.zip`)
+
+Exactly these paths (the original file is never included):
+
+| Path | Content |
+|---|---|
+| `manifest.json` | The JCS bytes that were signed (§6.1). |
+| `signatures/manifest.sig` | `{ algorithm: "Ed25519", key_id, canonicalization: "RFC8785-JCS", protocol_version, signed_at, signature (base64) }` |
+| `keys/key-history.json` | Signing keys published at signing time (informative; the verifier uses §3). |
+| `blockchain-proof.json` | Chain ID, contract, transaction, block, log index, issuer, event ABI and expected values. |
+| `verification-proof.json` | Machine-readable verification steps. |
+| `certificate.pdf` | Human-readable certificate. **Not a source of truth.** |
+| `README.html` | Plain-language instructions. |
+
+Verifiers must read the archive defensively: reject any other path (including `..`, absolute paths,
+backslashes, directories), duplicate names, more than 32 entries, more than 64 MiB uncompressed,
+an expansion ratio above 200:1 per entry, or an entry whose size differs from the declared size.
+
+### 6.1 Manifest
+
+```
+{
+  "protocol": "CertiChain-Evidence", "protocol_version": "1.0",
+  "certificate_id": "CC-…",
+  "file": { "name", "extension", "mime_type", "detected_type", "size_bytes" },
+  "integrity": { "algorithm": "SHA-256", "hash": "<64 lowercase hex>" },
+  "blockchain": { "network", "chain_id", "contract_address", "transaction_hash", "block_number", "block_timestamp" },
+  "registration": { "status": "finalized", "registered_at" },
+  "verification_url": "https://certichain.org/verify/CC-…",
+  "declared_validity": { "valid_until": "YYYY-MM-DD" }      // optional
+}
+```
+
+`manifest.json` must be in canonical form (parsing and re-canonicalizing yields the same bytes).
+The manifest is signed **once**, after the block is final, and never re-signed.
+
+## 7. Verification algorithm
+
+1. Read the package safely (§6).
+2. Parse the manifest; require `protocol` and `protocol_version`; validate every field.
+3. Verify the Ed25519 signature over the exact bytes of `manifest.json` with the key whose `key_id`
+   matches and whose validity period covers **both** `signed_at` and the anchoring time
+   (`blockchain.block_timestamp`, which step 6 checks against the real block).
+4. Compute the SHA-256 of the original file locally and compare with `integrity.hash`.
+5. Recompute `metadataHash` (§5) from the manifest.
+6. Query an RPC endpoint of your choice: `eth_chainId` must be the expected chain; the receipt must
+   exist with `status = 1`, be in the declared block (number, hash and timestamp); exactly one log
+   from the expected contract with the event's `topic0` and `topics[1] = keccak256(uci)`, whose
+   `uci`, `fileHash`, `metadataHash` and `issuerType` match; the issuer must be authorized at the
+   block time (§3).
+7. Finality: the block number must be ≤ the `finalized` block (otherwise: included, pending finality).
+8. Current status: `verifyExternalCertificate(uci)` must say `exists`, `status = ACTIVE` and the same hashes.
+
+### Result states
+
+| State | Meaning |
+|---|---|
+| `VALID_MATCH` | File, manifest signature and blockchain proof pass (finality may be `pending`). |
+| `MISMATCH` | The only failure is the file fingerprint: this is not the registered file. |
+| `INVALID_PROOF` | Package, manifest, signature, transaction, event, issuer, revocation or identity fails. |
+| `UNVERIFIED` | Not enough data to conclude (no file, no certificate data). |
+| `BLOCKCHAIN_UNAVAILABLE` | The network could not be reached and nothing local supports the result. **Not proof of invalidity.** |
+| `MATCH_CHAIN_NOT_REFRESHED` | Offline cryptographic check passed (file + signed manifest); blockchain status not refreshed. |
+
+A network failure never produces `INVALID_PROOF`. A **declared validity** is reported separately
+(`in force` / `expired`, inclusive date, UTC) and never changes the state.
+
+When the certificate holder hid their file details, the public page verifies the file and the
+on-chain record using public, non-personal data (§5); the manifest signature is then reported as
+`skipped` and can be verified with the Evidence Package.
+
+## 8. Privacy of verification
+
+The file is hashed locally and never transmitted. Querying a public RPC reveals to that provider
+the visitor's IP address and the transaction being checked; use your own node to avoid it.
