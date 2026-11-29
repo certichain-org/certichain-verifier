@@ -4,7 +4,7 @@
  * El ZIP es entrada hostil: puede venir de cualquiera. Se lee el directorio central a mano y,
  * ANTES de descomprimir nada, se exige:
  * - como mucho 70 MiB de ZIP y como mucho 32 entradas;
- * - solo las 7 rutas conocidas, escritas EXACTAMENTE así (sin `..`, `/` inicial, `\`, mayúsculas
+ * - solo las 7 rutas conocidas (+ la opcional del verificador incluido, v1.1), escritas EXACTAMENTE así (sin `..`, `/` inicial, `\`, mayúsculas
  *   distintas ni directorios), sin repetir, y el mismo nombre en la cabecera local;
  * - sin cifrado, sin ZIP64, métodos store/deflate;
  * - como mucho 64 MiB descomprimidos en total (declarados) y una expansión ≤ 200:1 por entrada.
@@ -25,7 +25,13 @@ export const EVIDENCE_PATHS = [
   'keys/key-history.json',
   'README.html',
 ] as const;
-export type EvidencePath = (typeof EVIDENCE_PATHS)[number];
+/**
+ * Paquete v1.1 (PROTOCOL.md §4): el Paquete puede incluir la propia herramienta de verificación para que sobreviva aunque
+ * desaparezcan CertiChain y GitHub. Es OPCIONAL y no interviene en ninguna decisión: el resultado se calcula igual con
+ * o sin ella.
+ */
+export const OPTIONAL_EVIDENCE_PATHS = ['verifier/certichain-verifier.html'] as const;
+export type EvidencePath = (typeof EVIDENCE_PATHS)[number] | (typeof OPTIONAL_EVIDENCE_PATHS)[number];
 
 export interface ZipLimits {
   maxZipBytes: number;
@@ -52,7 +58,7 @@ export class ZipError extends Error {
   }
 }
 
-const ALLOWED = new Set<string>(EVIDENCE_PATHS);
+const ALLOWED = new Set<string>([...EVIDENCE_PATHS, ...OPTIONAL_EVIDENCE_PATHS]);
 const EOCD_SIG = 0x06054b50;
 const CEN_SIG = 0x02014b50;
 const LOC_SIG = 0x04034b50;

@@ -13,7 +13,22 @@ endpoint you choose. If CertiChain disappeared tomorrow, this still works.
 - `test-vectors/` — valid and deliberately tampered packages, with recorded RPC answers.
 - `docs/PROTOCOL.md` — the CertiChain-Evidence v1.0 specification.
 
-## Verify a package in your browser
+## For everyone: verify in 3 steps
+
+1. Download **`certichain-verifier.html`** from the
+   [latest release](https://github.com/certichain-org/certichain-verifier/releases/latest)
+   — or use the copy included in your Evidence Package (`verifier/certichain-verifier.html`).
+2. Open it in any browser (double-click; it works from disk, nothing to install).
+3. Choose the Evidence Package (`.zip`) and the original file, and press **Verify**.
+
+The page explains each result and what it does (and does not) prove. It is available in English, Español,
+Deutsch and Français.
+
+**Is it authentic?** Compare its SHA-256 with the one published in the release (`SHA256SUMS`):
+Windows `certutil -hashfile certichain-verifier.html SHA256` · macOS `shasum -a 256 certichain-verifier.html` ·
+Linux `sha256sum certichain-verifier.html`. If they match, it is exactly the published code.
+
+## Build it yourself
 
 ```
 npm ci

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { unzipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { verify, type VerifyInput } from '../src/verify.ts';
 import type { ExpectedIdentity } from '../src/identity.ts';
 import { fixtureFetch, downFetch } from './helpers.ts';
@@ -60,6 +60,13 @@ describe('verify — reglas', () => {
     const c = (cases as any[]).find((x) => x.name === 'no package, public data only');
     const pres = await verify({ uci: 'CC-00000000000000FF', presented: c.presented, file: vec('files/original.txt'), expected }, opts(validRpc));
     expect(pres.state).toBe('INVALID_PROOF');
+  });
+
+  it('v1.1: un paquete que incluye el verificador da el mismo resultado (el HTML no interviene en la decisión)', async () => {
+    const files = unzipSync(vec('packages/valid.zip'));
+    const withVerifier = zipSync({ ...files, 'verifier/certichain-verifier.html': strToU8('<!doctype html><title>v</title>') });
+    const res = await verify({ zip: withVerifier, file: vec('files/original.txt'), expected }, opts(validRpc));
+    expect(res.state).toBe('VALID_MATCH');
   });
 
   it('acepta la huella ya calculada en lugar del archivo', async () => {

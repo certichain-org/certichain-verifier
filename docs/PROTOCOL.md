@@ -83,7 +83,7 @@ metadataHash = SHA-256( JCS({
 
 ## 6. Evidence Package (`{UCI}.zip`)
 
-Exactly these paths (the original file is never included):
+Exactly these paths, plus the optional one marked below (the original file is never included):
 
 | Path | Content |
 |---|---|
@@ -94,6 +94,10 @@ Exactly these paths (the original file is never included):
 | `verification-proof.json` | Machine-readable verification steps. |
 | `certificate.pdf` | Human-readable certificate. **Not a source of truth.** |
 | `README.html` | Plain-language instructions. |
+| `verifier/certichain-verifier.html` | **Optional (package v1.1).** This open source verifier itself, so the package can still be checked if CertiChain and GitHub disappeared. Its SHA-256 can be compared with the published release. It is **never** used to decide anything: the result is the same with or without it. |
+
+The signed manifest (§6.1) does not change between package v1.0 and v1.1: v1.1 only allows the optional
+verifier file above. A v1.0 verifier rejects a v1.1 package (`unknown_path`); use this version or later.
 
 Verifiers must read the archive defensively: reject any other path (including `..`, absolute paths,
 backslashes, directories), duplicate names, more than 32 entries, more than 64 MiB uncompressed,

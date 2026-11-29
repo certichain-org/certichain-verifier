@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { DEFAULT_ZIP_LIMITS, EVIDENCE_PATHS, readEvidenceZip, ZipError } from '../src/zip.ts';
+import { DEFAULT_ZIP_LIMITS, EVIDENCE_PATHS, OPTIONAL_EVIDENCE_PATHS, readEvidenceZip, ZipError } from '../src/zip.ts';
 
 const ok = () => Object.fromEntries(EVIDENCE_PATHS.map((p) => [p, strToU8(`{"p":"${p}"}`)]));
 const codeOf = (fn: () => unknown) => {
@@ -31,6 +31,21 @@ describe('readEvidenceZip (lectura segura)', () => {
     expect(Object.keys(files).sort()).toEqual([...EVIDENCE_PATHS].sort());
     expect(new TextDecoder().decode(files['manifest.json'])).toBe('{"p":"manifest.json"}');
   });
+
+  it('v1.1 del paquete: acepta además el verificador incluido (verifier/certichain-verifier.html), sin exigirlo', () => {
+    expect(OPTIONAL_EVIDENCE_PATHS).toEqual(['verifier/certichain-verifier.html']);
+    const html = strToU8('<!doctype html><title>v</title>'.repeat(100));
+    const files = readEvidenceZip(zipSync({ ...ok(), 'verifier/certichain-verifier.html': html }));
+    expect(Object.keys(files).sort()).toEqual([...EVIDENCE_PATHS, 'verifier/certichain-verifier.html'].sort());
+    expect(files['verifier/certichain-verifier.html']).toEqual(html);
+  });
+
+  it.each(['verifier/otro.html', 'verifier/', 'Verifier/certichain-verifier.html', 'verifier/../manifest.json', 'verifier\certichain-verifier.html'])(
+    'v1.1: sigue rechazando cualquier otra ruta, también dentro de verifier/ (%s)',
+    (name) => {
+      expect(codeOf(() => readEvidenceZip(zipSync({ ...ok(), [name]: strToU8('x') })))).toBe('unknown_path');
+    },
+  );
 
   it('acepta un paquete al que le falten rutas (las exige quien lo usa)', () => {
     const files = readEvidenceZip(zipSync({ 'manifest.json': strToU8('{}') }));
