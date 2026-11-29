@@ -39,8 +39,11 @@ export async function buildWeb({ write = true } = {}) {
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');
+  const version = JSON.parse(readFileSync(here('../package.json'), 'utf8')).version;
   const html = readFileSync(here('./index.html'), 'utf8')
     .replace(/\r\n/g, '\n')
+    .split('__VERSION__')
+    .join(version)
     .replace('__CSP__', csp)
     .replace('__STYLE__', () => style)
     .replace('__SCRIPT__', () => script);

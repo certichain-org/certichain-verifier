@@ -1,0 +1,53 @@
+name: release
+# Publica una versión del verificador al empujar una etiqueta vX.Y.Z (HANDOFF-B2C-VERIFIER-RELEASE, VR-11):
+# corre los tests, compila web/ DOS veces y exige el mismo SHA-256 (build reproducible), y publica
+# certichain-verifier.html + SHA256SUMS en la versión de GitHub.
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: La etiqueta coincide con package.json
+        run: |
+          v=$(node -p "require('./package.json').version")
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "La etiqueta $GITHUB_REF_NAME no coincide con package.json ($v)"; exit 1; }
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build reproducible (dos builds, mismo SHA-256)
+        run: |
+          npm run build:web
+          a=$(sha256sum dist/certichain-verifier.html | cut -d' ' -f1)
+          rm -rf dist && npm run build:web
+          b=$(sha256sum dist/certichain-verifier.html | cut -d' ' -f1)
+          test "$a" = "$b" || { echo "Build no reproducible: $a != $b"; exit 1; }
+          (cd dist && sha256sum certichain-verifier.html > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Publicar la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sum=$(cut -d' ' -f1 dist/SHA256SUMS)
+          cat > notes.md <<NOTES
+          **certichain-verifier ${GITHUB_REF_NAME}** — independent verifier for CertiChain Evidence Packages.
+
+          **How to use it:** download \`certichain-verifier.html\`, open it in any browser (it works from disk, nothing to install), choose the Evidence Package (\`.zip\`) and the original file, and press **Verify**. Available in English, Español, Deutsch and Français.
+
+          **Check it is authentic:** its SHA-256 must be
+
+          \`${sum}\`
+
+          (Windows: \`certutil -hashfile certichain-verifier.html SHA256\` · macOS: \`shasum -a 256 certichain-verifier.html\` · Linux: \`sha256sum certichain-verifier.html\`). Anyone can rebuild it from this tag with \`npm ci && npm run build:web\` and get the same hash.
+
+          MIT license — provided as is, without warranty.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/certichain-verifier.html dist/SHA256SUMS --title "certichain-verifier $GITHUB_REF_NAME" --notes-file notes.md

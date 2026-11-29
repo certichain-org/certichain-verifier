@@ -11,7 +11,7 @@ export { createRpcClient, RpcUnavailableError } from './rpc.ts';
 export type { RpcClient, RpcOptions } from './rpc.ts';
 export { DEFAULT_IDENTITY, DEFAULT_POLYGON_RPCS, B2C_REGISTRY_POLYGON, POLYGON_MAINNET_CHAIN_ID } from './identity.ts';
 export type { ExpectedIdentity, IssuerRecord } from './identity.ts';
-export { readEvidenceZip, ZipError, EVIDENCE_PATHS, DEFAULT_ZIP_LIMITS } from './zip.ts';
+export { readEvidenceZip, ZipError, EVIDENCE_PATHS, OPTIONAL_EVIDENCE_PATHS, DEFAULT_ZIP_LIMITS } from './zip.ts';
 export { parseManifest, ManifestError, onchainMetadataHash, computeMetadataHash, PROTOCOL, PROTOCOL_VERSION, UCI_RE } from './manifest.ts';
 export type { Manifest } from './manifest.ts';
 export { verifyManifestSignature } from './signature.ts';

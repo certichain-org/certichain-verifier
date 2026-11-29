@@ -93,6 +93,8 @@ describe('web/ — prueba de humo (jsdom)', () => {
   it('red caída → "not proof of invalidity"', async () => {
     const doc = await runPage('packages/valid.zip', 'files/original.txt', null);
     expect(doc.getElementById('result')!.dataset.state).toBe('MATCH_CHAIN_NOT_REFRESHED');
-    expect(doc.getElementById('result')!.textContent).toMatch(/not refreshed/i);
+    // Rediseño (VR-3): el mensaje sigue diciendo que el estado no se actualizó y que NO es prueba de invalidez.
+    expect(doc.getElementById('result')!.textContent).toMatch(/could not be refreshed/i);
+    expect(doc.getElementById('result')!.textContent).toMatch(/does not mean the registration is fake/i);
   });
 });

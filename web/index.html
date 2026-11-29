@@ -5,54 +5,134 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="__CSP__">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
 <title>CertiChain Verifier</title>
 <style>__STYLE__</style>
 </head>
 <body>
-<main>
-  <header>
-    <h1>CertiChain Verifier</h1>
-    <p class="lead">Independent verification of a CertiChain Evidence Package. Everything runs in this page: your file never leaves your device, and the blockchain is queried directly — CertiChain's servers are not involved.</p>
-  </header>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4f46e5" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/></svg>
+    <span>CertiChain.org <small data-t="brandSub"></small></span>
+  </div>
+  <span class="spacer"></span>
+  <label class="vh" for="lang" data-t="langLabel"></label>
+  <select id="lang"></select>
+</div></header>
 
-  <form id="form" novalidate>
-    <div class="field">
-      <label for="zip">Evidence Package (.zip)</label>
-      <input id="zip" type="file" accept=".zip,application/zip">
-    </div>
-    <div class="field">
-      <label for="file">Original file</label>
-      <input id="file" type="file">
-      <p class="hint">Its SHA-256 fingerprint is computed locally.</p>
-    </div>
-    <details>
-      <summary>Advanced</summary>
-      <div class="field">
-        <label for="rpc">Polygon RPC endpoints (one per line, tried in order)</label>
-        <textarea id="rpc" rows="3" spellcheck="false"></textarea>
-        <p class="hint">Use your own node to avoid sharing your IP address with a public provider.</p>
-      </div>
-      <div class="field">
-        <label for="identity">Expected identity (JSON, optional)</label>
-        <textarea id="identity" rows="4" spellcheck="false" placeholder="Leave empty to require CertiChain's published identity (Polygon, chain 137)."></textarea>
-      </div>
-    </details>
-    <button id="verify" type="submit">Verify</button>
-    <p id="progress" class="hint" aria-live="polite"></p>
-  </form>
-
-  <section id="result" aria-live="polite" hidden>
-    <h2 id="state"></h2>
-    <p id="explain"></p>
-    <p id="validity"></p>
-    <ul id="checks"></ul>
-    <button id="download" type="button" hidden>Download JSON report</button>
+<main class="wrap">
+  <section class="hero">
+    <h1 data-t="title"></h1>
+    <p class="lead" data-t="lead"></p>
+    <ul class="facts">
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="facts.0"></span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="facts.1"></span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-t="facts.2"></span></li>
+    </ul>
   </section>
 
-  <footer>
-    <p>certichain-verifier · protocol CertiChain-Evidence v1.0 · MIT license</p>
-  </footer>
+  <div class="grid">
+    <div>
+      <form id="form" class="card" novalidate>
+        <div class="step">
+          <span class="num" aria-hidden="true">1</span>
+          <div class="grow">
+            <h2 data-t="step1.title"></h2>
+            <p class="help" data-t="step1.help"></p>
+            <label class="drop" for="zip" data-drop="zip">
+              <input id="zip" class="vh" type="file" accept=".zip,application/zip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+              <span class="t"><b class="name" data-t="step1.drop"></b><span class="sub" data-t="step1.or"></span></span>
+              <span class="btn ghost" data-role="choose" data-t="choose"></span>
+            </label>
+          </div>
+        </div>
+        <div class="step">
+          <span class="num" aria-hidden="true">2</span>
+          <div class="grow">
+            <h2 data-t="step2.title"></h2>
+            <p class="help" data-t="step2.help"></p>
+            <label class="drop" for="file" data-drop="file">
+              <input id="file" class="vh" type="file">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>
+              <span class="t"><b class="name" data-t="step2.drop"></b><span class="sub" data-t="step2.or"></span></span>
+              <span class="btn ghost" data-role="choose" data-t="choose"></span>
+            </label>
+          </div>
+        </div>
+        <button id="verify" class="btn primary big" type="submit" data-t="verify"></button>
+        <p id="progress" class="hint" aria-live="polite"></p>
+        <details class="adv">
+          <summary data-t="advanced.summary"></summary>
+          <div class="field">
+            <label for="rpc" data-t="advanced.rpcLabel"></label>
+            <textarea id="rpc" rows="3" spellcheck="false"></textarea>
+            <p class="hint" data-t="advanced.rpcHint"></p>
+          </div>
+          <div class="field">
+            <label for="identity" data-t="advanced.identityLabel"></label>
+            <textarea id="identity" rows="4" spellcheck="false"></textarea>
+          </div>
+        </details>
+      </form>
+
+      <section id="result" class="verdict" aria-live="polite" hidden>
+        <div class="vhead">
+          <svg class="seal" viewBox="0 0 80 80" aria-hidden="true">
+            <circle class="ring" cx="40" cy="40" r="38"/>
+            <circle class="core" cx="40" cy="40" r="20"/>
+            <path class="i-ok" d="M31 40.5l6 6 12-13"/>
+            <path class="i-bad" d="M32 32l16 16M48 32 32 48"/>
+            <path class="i-warn" d="M40 30v12M40 49.5v.5"/>
+          </svg>
+          <div><h2 id="state"></h2><p id="explain"></p></div>
+        </div>
+        <table id="facts" class="kv"></table>
+        <p id="validity" class="hint"></p>
+        <div class="todo"><b data-t="todoTitle"></b><span id="todo"></span></div>
+        <details id="checks-box" class="checks"><summary id="checks-summary"></summary><ul id="checks"></ul></details>
+        <div class="actions">
+          <button id="download" class="btn primary" type="button" hidden data-t="download"></button>
+          <button id="again" class="btn ghost" type="button" data-t="again"></button>
+        </div>
+      </section>
+    </div>
+
+    <aside>
+      <section id="manual" class="card">
+        <h3 data-t="manual.title"></h3>
+        <ol>
+          <li data-t="manual.steps.0"></li>
+          <li data-t="manual.steps.1"></li>
+          <li data-t="manual.steps.2"></li>
+          <li data-t="manual.steps.3"></li>
+        </ol>
+        <details id="m-results"><summary data-t="manual.resultsTitle"></summary>
+          <dl>
+            <dt><span class="dot d-ok"></span><span data-t="manual.results.valid.0"></span></dt><dd data-t="manual.results.valid.1"></dd>
+            <dt><span class="dot d-bad"></span><span data-t="manual.results.mismatch.0"></span></dt><dd data-t="manual.results.mismatch.1"></dd>
+            <dt><span class="dot d-bad"></span><span data-t="manual.results.invalid.0"></span></dt><dd data-t="manual.results.invalid.1"></dd>
+            <dt><span class="dot d-warn"></span><span data-t="manual.results.unavailable.0"></span></dt><dd data-t="manual.results.unavailable.1"></dd>
+          </dl>
+        </details>
+        <details id="m-checks"><summary data-t="manual.checksTitle"></summary><p data-t="manual.checksBody"></p></details>
+        <details id="m-scope"><summary data-t="manual.scopeTitle"></summary><p data-t="manual.scopeBody"></p></details>
+      </section>
+      <section id="authentic" class="card">
+        <h3 data-t="authentic.title"></h3>
+        <p><span data-t="authentic.before"></span><a href="https://github.com/certichain-org/certichain-verifier/releases" rel="noopener noreferrer">github.com/certichain-org/certichain-verifier/releases</a><span data-t="authentic.after"></span></p>
+        <p class="hint">certichain-verifier __VERSION__</p>
+      </section>
+    </aside>
+  </div>
 </main>
+
+<footer><div class="wrap">
+  <span>certichain-verifier __VERSION__</span>
+  <span data-t="footer.protocol"></span>
+  <span data-t="footer.license"></span>
+  <a href="https://github.com/certichain-org/certichain-verifier" rel="noopener noreferrer" data-t="footer.source"></a>
+</div></footer>
 <script>__SCRIPT__</script>
 </body>
 </html>
