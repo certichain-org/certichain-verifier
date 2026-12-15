@@ -106,5 +106,36 @@
     "now": "2027-07-01T00:00:00.000Z",
     "state": "VALID_MATCH",
     "expired": true
+  },
+  {
+    "name": "email sealed, opening included",
+    "zip": "packages/valid-email-sealed.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid-email-sealed.json",
+    "state": "VALID_MATCH",
+    "email_seal": {
+      "status": "match",
+      "email": "author@example.com"
+    }
+  },
+  {
+    "name": "email sealed, downloaded without the email",
+    "zip": "packages/email-sealed-no-opening.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid-email-sealed.json",
+    "state": "VALID_MATCH",
+    "email_seal": {
+      "status": "not_included"
+    }
+  },
+  {
+    "name": "email sealed, opening altered in the package",
+    "zip": "packages/email-opening-tampered.zip",
+    "file": "files/original.txt",
+    "rpc": "rpc/valid-email-sealed.json",
+    "state": "VALID_MATCH",
+    "email_seal": {
+      "status": "mismatch"
+    }
   }
 ]

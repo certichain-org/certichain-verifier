@@ -114,12 +114,55 @@ an expansion ratio above 200:1 per entry, or an entry whose size differs from th
   "blockchain": { "network", "chain_id", "contract_address", "transaction_hash", "block_number", "block_timestamp" },
   "registration": { "status": "finalized", "registered_at" },
   "verification_url": "https://certichain.org/verify/CC-…",
-  "declared_validity": { "valid_until": "YYYY-MM-DD" }      // optional
+  "declared_validity": { "valid_until": "YYYY-MM-DD" },     // optional
+  "account_email": { "scheme", "commitment", "email_verified_at" }   // optional (§6.2)
 }
 ```
 
 `manifest.json` must be in canonical form (parsing and re-canonicalizing yields the same bytes).
 The manifest is signed **once**, after the block is final, and never re-signed.
+Verifiers must accept fields they do not know: optional blocks (such as `declarant` or `account_email`)
+were added without changing `protocol_version`.
+
+### 6.2 Account email seal (optional)
+
+If the account holder enabled it before registering, the signed manifest carries a **commitment** to the
+email of the account that made the registration. The manifest never contains the email:
+
+```
+"account_email": {
+  "scheme": "CertiChain-Email-Commitment-v1",
+  "commitment": "<64 lowercase hex>",
+  "email_verified_at": "<ISO-8601 UTC>"        // when the account proved control of the email
+}
+
+commitment = SHA-256( UTF-8(scheme) || 0x00 || UTF-8(certificate_id) || 0x00 || salt || UTF-8(email) )
+```
+
+`salt` is 32 random bytes, different for every registration, so two registrations by the same email
+cannot be linked, and the email cannot be guessed from the commitment. The email is used exactly as the account
+stored it.
+
+The **opening** travels only in the package the account holder downloads (and only if they choose so),
+inside `verification-proof.json`, which is **not** signed:
+
+```
+"account_email_opening": { "scheme": "CertiChain-Email-Commitment-v1", "email": "…", "salt": "<64 lowercase hex>" }
+```
+
+The opening is credible only because it reproduces the signed commitment. A verifier reports, apart
+from the result state (§7):
+
+| Result | Meaning |
+|---|---|
+| `match` | The opening reproduces the signed commitment: the registration was made from an account that controlled this email. |
+| `mismatch` | The package carries an opening that does not reproduce it. The email must not be shown. |
+| `not_included` | The registration has a sealed email, but this package does not carry the opening. |
+| `unverified` | The manifest signature did not verify (or the block is malformed): the seal cannot be trusted. |
+
+The email seal **never changes the result state** (like the declared validity). It proves control of an
+email account at registration time; it does **not** verify a person's civil identity. Fixed vector:
+`test-vectors/email-seal.json`.
 
 ## 7. Verification algorithm
 
@@ -152,7 +195,8 @@ The manifest is signed **once**, after the block is final, and never re-signed.
 | `MATCH_CHAIN_NOT_REFRESHED` | Offline cryptographic check passed (file + signed manifest); blockchain status not refreshed. |
 
 A network failure never produces `INVALID_PROOF`. A **declared validity** is reported separately
-(`in force` / `expired`, inclusive date, UTC) and never changes the state.
+(`in force` / `expired`, inclusive date, UTC) and never changes the state. Neither does the **account
+email seal** (§6.2).
 
 When the certificate holder hid their file details, the public page verifies the file and the
 on-chain record using public, non-personal data (§5); the manifest signature is then reported as

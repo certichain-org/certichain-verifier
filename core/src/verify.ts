@@ -15,9 +15,11 @@
  *      si no → BLOCKCHAIN_UNAVAILABLE. Nunca INVALID por un problema de red (AC-13).
  *   4. Todo en `pass` (finalidad `pass` o `pending`) → VALID_MATCH.
  * La vigencia declarada (D15) es una dimensión aparte: nunca cambia el estado.
+ * El sello del email del titular (§6.2) también es una dimensión aparte: nunca cambia el estado.
  */
 
 import { checkOnchain, type OnchainClaim, type OnchainFacts } from './chain.ts';
+import { checkEmailSeal, type EmailSealResult } from './email-seal.ts';
 import { DEFAULT_IDENTITY, DEFAULT_POLYGON_RPCS, type ExpectedIdentity } from './identity.ts';
 import { computeMetadataHash, ManifestError, onchainMetadataHash, parseManifest, type Manifest } from './manifest.ts';
 import { buildReport } from './report.ts';
@@ -72,6 +74,8 @@ export interface VerifyResult {
   state: VerifyState;
   checks: Check[];
   validity?: Validity;
+  /** Sello del email del titular (§6.2), solo si el manifiesto lo trae. Nunca cambia `state`. */
+  emailSeal?: EmailSealResult;
   /** Datos del certificado verificado (para mostrar), solo si se conocen. */
   certificate?: { uci: string; fileHash: string; sizeBytes: number; manifest: Manifest | null };
   computedFileHash?: string;
@@ -97,6 +101,7 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
   // 1. Paquete de Evidencia (lectura segura).
   let manifestBytes: Uint8Array | null = null;
   let sigFile: SignatureFile | null = null;
+  let emailOpening: unknown = undefined;
   if (input.zip) {
     try {
       const files = readEvidenceZip(input.zip);
@@ -106,6 +111,13 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
         manifestBytes = files['manifest.json'];
         sigFile = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(files['signatures/manifest.sig'])) as SignatureFile;
         set('package', 'pass');
+        // §6.2: la apertura del sello del email (opcional, NO firmada). Un archivo ilegible solo la descarta.
+        try {
+          const vp = files['verification-proof.json'];
+          if (vp) emailOpening = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(vp))?.account_email_opening;
+        } catch {
+          emailOpening = undefined;
+        }
       }
     } catch (e) {
       set('package', 'fail', e instanceof ZipError ? e.code : 'corrupt');
@@ -195,10 +207,14 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
   const list = CHECK_ORDER.map((id) => checks.get(id)!);
   const state = decideState(list, Boolean(claim));
   const validity = evaluateValidity(validUntil, now);
+  // El sello solo es creíble con el manifiesto válido, de ESTE certificado y con la firma verificada.
+  const sealTrusted = checks.get('manifest')?.status === 'pass' && checks.get('manifest_signature')?.status === 'pass';
+  const emailSeal = checkEmailSeal(manifest, emailOpening, sealTrusted);
   const result: VerifyResult = {
     state,
     checks: list,
     ...(validity ? { validity } : {}),
+    ...(emailSeal ? { emailSeal } : {}),
     ...(claim ? { certificate: { uci: claim.uci, fileHash: claim.fileHash, sizeBytes, manifest } } : {}),
     ...(computed ? { computedFileHash: computed } : {}),
     facts,

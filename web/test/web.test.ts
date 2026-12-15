@@ -98,3 +98,31 @@ describe('web/ — prueba de humo (jsdom)', () => {
     expect(doc.getElementById('result')!.textContent).toMatch(/does not mean the registration is fake/i);
   });
 });
+
+describe('web/ — sello del email del titular (PROTOCOL §6.2)', () => {
+  const sealRow = (doc: Document) => doc.querySelector<HTMLTableRowElement>('#facts tr[data-email-seal]');
+
+  it('con la apertura: muestra el email comprobado y la nota de alcance; el estado sigue VALID_MATCH', async () => {
+    const doc = await runPage('packages/valid-email-sealed.zip', 'files/original.txt', 'rpc/valid-email-sealed.json');
+    expect(doc.getElementById('result')!.dataset.state).toBe('VALID_MATCH');
+    const tr = sealRow(doc)!;
+    expect(tr.dataset.emailSeal).toBe('match');
+    expect(tr.textContent).toContain('author@example.com');
+    expect(tr.textContent).toMatch(/2026/); // fecha de verificación del email
+  });
+
+  it('apertura alterada: dice que no coincide y NUNCA muestra el email falso', async () => {
+    const doc = await runPage('packages/email-opening-tampered.zip', 'files/original.txt', 'rpc/valid-email-sealed.json');
+    expect(doc.getElementById('result')!.dataset.state).toBe('VALID_MATCH');
+    expect(sealRow(doc)!.dataset.emailSeal).toBe('mismatch');
+    expect(doc.body.textContent).not.toContain('attacker@example.com');
+  });
+
+  it('descargado sin el email: lo dice, sin email; un paquete sin sello no muestra la fila', async () => {
+    const doc = await runPage('packages/email-sealed-no-opening.zip', 'files/original.txt', 'rpc/valid-email-sealed.json');
+    expect(sealRow(doc)!.dataset.emailSeal).toBe('not_included');
+    expect(doc.body.textContent).not.toContain('@example.com');
+    const plain = await runPage('packages/valid.zip', 'files/original.txt', 'rpc/valid.json');
+    expect(sealRow(plain)).toBeNull();
+  });
+});

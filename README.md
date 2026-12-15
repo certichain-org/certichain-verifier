@@ -57,6 +57,7 @@ const result = await verify(
 result.state;   // 'VALID_MATCH' | 'MISMATCH' | 'INVALID_PROOF' | 'UNVERIFIED' | 'BLOCKCHAIN_UNAVAILABLE' | 'MATCH_CHAIN_NOT_REFRESHED'
 result.checks;  // every individual check, with a reason code on failure
 result.report;  // machine-readable JSON report (auditor mode)
+result.emailSeal; // optional account email seal (PROTOCOL §6.2): 'match' | 'mismatch' | 'not_included' | 'unverified'
 ```
 
 The expected identity (chain, contract, issuer wallets, signing keys) is built in
