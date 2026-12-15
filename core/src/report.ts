@@ -10,7 +10,7 @@ import { PROTOCOL, PROTOCOL_VERSION } from './manifest.ts';
 import type { VerifyResult } from './verify.ts';
 
 export const VERIFIER_NAME = 'certichain-verifier';
-export const VERIFIER_VERSION = '1.0.0';
+export const VERIFIER_VERSION = '1.1.0';
 
 const host = (u: string) => {
   try {
@@ -33,6 +33,10 @@ export function buildReport(
     state: r.state,
     checks: r.checks.map((c) => ({ ...c })),
     validity: r.validity ?? null,
+    // §6.2: dimensión aparte. El email solo aparece si la apertura reproduce el sello firmado.
+    email_seal: r.emailSeal
+      ? { status: r.emailSeal.status, ...(r.emailSeal.status === 'match' ? { email: r.emailSeal.email } : {}), email_verified_at: r.emailSeal.emailVerifiedAt }
+      : null,
     facts: {
       certificate_id: ctx.claim?.uci ?? null,
       file_sha256_computed: r.computedFileHash ?? null,

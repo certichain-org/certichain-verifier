@@ -117,6 +117,19 @@ function render(r: VerifyResult): void {
     const v = fill(r.validity.expired ? m().validityExpired : m().validityInForce, { date: r.validity.validUntil });
     rows.push(row(L.validity, [text('span', v), text('small', m().validityNote)]));
   }
+  // Sello del email del titular (PROTOCOL §6.2): dimensión aparte; el email solo se muestra si reproduce el sello firmado.
+  if (r.emailSeal) {
+    const es = r.emailSeal;
+    const when = es.emailVerifiedAt && !Number.isNaN(Date.parse(es.emailVerifiedAt))
+      ? fill(m().emailSeal.verifiedOn, { date: new Intl.DateTimeFormat(INTL[lang], { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(es.emailVerifiedAt)) })
+      : '';
+    const main = es.status === 'match' ? fill(m().emailSeal.match, { email: es.email }) : m().emailSeal[es.status];
+    const parts = [text('span', main)];
+    if (es.status === 'match') parts.push(text('small', fill(m().emailSeal.note, { date: when })));
+    const tr = row(L.accountEmail, parts);
+    tr.dataset.emailSeal = es.status;
+    rows.push(tr);
+  }
   facts.replaceChildren(...rows);
   facts.hidden = rows.length === 0;
   $('validity').textContent = '';

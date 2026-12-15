@@ -1,0 +1,8 @@
+{
+  "scheme": "CertiChain-Email-Commitment-v1",
+  "formula": "SHA-256( UTF-8(scheme) || 0x00 || UTF-8(certificate_id) || 0x00 || salt (32 bytes) || UTF-8(email) )",
+  "certificate_id": "CC-73468BB51EB940EB",
+  "salt": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+  "email": "ana@example.com",
+  "commitment": "ad40b685c797cf36c67149cdfb85d4e4b2318127f31510015c5e9b0994555472"
+}

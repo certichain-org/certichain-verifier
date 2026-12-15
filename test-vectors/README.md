@@ -19,8 +19,12 @@ Running the generator again produces byte-identical files.
 | `packages/valid-with-validity.zip` | Valid package with a declared validity (`2027-06-30`). |
 | `packages/tampered-manifest.zip` | One character of `manifest.json` changed (still canonical JSON): signature must fail. |
 | `packages/wrong-key.zip` | Signed with a key that is not in the expected key history. |
+| `packages/valid-email-sealed.zip` | Valid package whose manifest seals the account email (§6.2), with the opening in `verification-proof.json`. |
+| `packages/email-sealed-no-opening.zip` | Same registration, downloaded without the email (no opening). |
+| `packages/email-opening-tampered.zip` | The email of the opening changed (the signed manifest is untouched): the seal must not match, and the file proof stays valid. |
+| `email-seal.json` | The fixed vector of the email-seal formula (§6.2). |
 | `packages/hostile-traversal.zip` | Contains `../evil.txt`: must be rejected before anything is extracted. |
 | `rpc/*.json` | Recorded JSON-RPC answers (`eth_chainId`, receipt, block, `finalized` block, `verifyExternalCertificate`). `other-contract` = event emitted by another contract; `revoked` = on-chain status `REVOKED`. |
-| `cases.json` | Each case: inputs, the RPC fixture (`null` = network down), optional `now`, and the expected state (and `expired` for validity). |
+| `cases.json` | Each case: inputs, the RPC fixture (`null` = network down), optional `now`, and the expected state (and `expired` for validity, `email_seal` for the account email seal). |
 
 Every result state of the protocol (§7) has at least one case.

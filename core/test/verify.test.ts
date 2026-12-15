@@ -30,6 +30,8 @@ describe('vectores de prueba (test-vectors/cases.json)', () => {
       const rpc = c.rpc ? JSON.parse(readFileSync(VEC + c.rpc, 'utf8')) : null;
       const res = await verify(input, { ...opts(rpc), now: () => new Date(c.now ?? '2026-11-21T12:00:00.000Z') });
       expect(res.state, JSON.stringify(res.checks)).toBe(c.state);
+      // §6.2: el sello del email, si el caso lo declara (dimensión aparte: el estado ya se comprobó arriba).
+      if (c.email_seal) expect(res.emailSeal).toMatchObject(c.email_seal);
       if (c.expired !== undefined) {
         expect(res.validity).toMatchObject({ validUntil: '2027-06-30', expired: c.expired });
       }

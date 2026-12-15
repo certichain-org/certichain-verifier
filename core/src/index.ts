@@ -22,4 +22,6 @@ export { sha256Stream, sha256Hex, CHUNK_BYTES } from './sha256.ts';
 export { canonicalize } from './jcs.ts';
 export { EVENT_SIGNATURE, TOPIC0, ISSUER_TYPE } from './event.ts';
 export { CHECK_ORDER } from './types.ts';
+export { checkEmailSeal, emailCommitment, EMAIL_SEAL_SCHEME } from './email-seal.ts';
+export type { EmailOpening, EmailSealResult } from './email-seal.ts';
 export type { Check, CheckId, CheckStatus } from './types.ts';

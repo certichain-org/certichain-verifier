@@ -35,7 +35,7 @@ export interface Messages {
   errors: { identityJson: string; tooLarge: string; failed: string; missing: string };
   states: Record<'VALID_MATCH' | 'MISMATCH' | 'INVALID_PROOF' | 'UNVERIFIED' | 'BLOCKCHAIN_UNAVAILABLE' | 'MATCH_CHAIN_NOT_REFRESHED', State>;
   todoTitle: string;
-  labels: { file: string; uci: string; registered: string; registeredNote: string; hash: string; yourHash: string; network: string; issuer: string; validity: string };
+  labels: { file: string; uci: string; registered: string; registeredNote: string; hash: string; yourHash: string; network: string; issuer: string; validity: string; accountEmail: string };
   finalized: string;
   notFinalized: string;
   block: string;
@@ -43,6 +43,8 @@ export interface Messages {
   validityInForce: string;
   validityExpired: string;
   validityNote: string;
+  /** Sello del email del titular (PROTOCOL §6.2): un texto por resultado + la nota de alcance. */
+  emailSeal: { match: string; mismatch: string; not_included: string; unverified: string; note: string; verifiedOn: string };
   unnamed: string;
   checksSummary: string;
   checks: Record<string, string>;
@@ -103,7 +105,7 @@ const es: Messages = {
     MATCH_CHAIN_NOT_REFRESHED: { title: 'Coincide, pero sin consultar la blockchain', explain: 'El archivo y el manifiesto firmado coinciden, pero no se pudo actualizar el estado en la blockchain. Esto no significa que el registro sea falso.', todo: 'Vuelve a verificar con conexión para confirmar el estado actual en la blockchain.' },
   },
   todoTitle: 'Qué puedes hacer',
-  labels: { file: 'Archivo', uci: 'Registro', registered: 'Registrado en la blockchain', registeredNote: 'El archivo existía, a más tardar, en esta fecha.', hash: 'Huella SHA-256', yourHash: 'Huella de tu archivo', network: 'Red', issuer: 'Emisor', validity: 'Vigencia declarada' },
+  labels: { file: 'Archivo', uci: 'Registro', registered: 'Registrado en la blockchain', registeredNote: 'El archivo existía, a más tardar, en esta fecha.', hash: 'Huella SHA-256', yourHash: 'Huella de tu archivo', network: 'Red', issuer: 'Emisor', validity: 'Vigencia declarada', accountEmail: 'Email del titular' },
   finalized: 'definitivo',
   notFinalized: 'aún no definitivo',
   block: 'bloque',
@@ -111,6 +113,14 @@ const es: Messages = {
   validityInForce: 'vigente hasta el {date}',
   validityExpired: 'vencida el {date}',
   validityNote: 'La vigencia la declaró quien registró el archivo; nunca cambia el resultado.',
+  emailSeal: {
+    match: '{email} — coincide con el email sellado y firmado en el registro',
+    mismatch: 'El email incluido en el paquete no coincide con el sello firmado, así que no se muestra.',
+    not_included: 'El registro tiene un email sellado, pero este paquete se descargó sin él.',
+    unverified: 'No se pudo comprobar: la firma del manifiesto no se verificó.',
+    note: 'Prueba que el registro se hizo desde una cuenta que controlaba este email{date}. No verifica la identidad de una persona y nunca cambia el resultado.',
+    verifiedOn: ' (email verificado el {date})',
+  },
   unnamed: 'Archivo sin nombre visible',
   checksSummary: 'Ver las {n} comprobaciones',
   checks: checks(['El paquete se leyó de forma segura', 'La huella del archivo coincide con la registrada', 'Estructura y versión del manifiesto', 'Firma del manifiesto (Ed25519, clave vigente en esa fecha)', 'Red (identificador de cadena)', 'Contrato de registro de CertiChain', 'Blockchain accesible', 'Recibo de la transacción', 'Evento de registro de este certificado', 'Huella del archivo anclada en la blockchain', 'Huella de los metadatos anclada en la blockchain', 'Emisor autorizado en esa fecha', 'Bloque definitivo', 'No revocado']),
@@ -173,7 +183,7 @@ const en: Messages = {
     MATCH_CHAIN_NOT_REFRESHED: { title: 'Matches, but the blockchain was not queried', explain: 'The file and the signed manifest match, but the blockchain status could not be refreshed. This does not mean the registration is fake.', todo: 'Verify again with a connection to confirm the current blockchain status.' },
   },
   todoTitle: 'What you can do',
-  labels: { file: 'File', uci: 'Registration', registered: 'Recorded on the blockchain', registeredNote: 'The file existed no later than this date.', hash: 'SHA-256 fingerprint', yourHash: 'Your file’s fingerprint', network: 'Network', issuer: 'Issuer', validity: 'Declared validity' },
+  labels: { file: 'File', uci: 'Registration', registered: 'Recorded on the blockchain', registeredNote: 'The file existed no later than this date.', hash: 'SHA-256 fingerprint', yourHash: 'Your file’s fingerprint', network: 'Network', issuer: 'Issuer', validity: 'Declared validity', accountEmail: 'Account holder’s email' },
   finalized: 'final',
   notFinalized: 'not final yet',
   block: 'block',
@@ -181,6 +191,14 @@ const en: Messages = {
   validityInForce: 'valid until {date}',
   validityExpired: 'expired on {date}',
   validityNote: 'Validity was declared by whoever registered the file; it never changes the result.',
+  emailSeal: {
+    match: '{email} — matches the email sealed and signed in the registration',
+    mismatch: 'The email included in the package does not match the signed seal, so it is not shown.',
+    not_included: 'The registration has a sealed email, but this package was downloaded without it.',
+    unverified: 'Could not be checked: the manifest signature was not verified.',
+    note: 'It proves the registration was made from an account that controlled this email{date}. It does not verify a person’s identity and never changes the result.',
+    verifiedOn: ' (email verified on {date})',
+  },
   unnamed: 'File without a visible name',
   checksSummary: 'See all {n} checks',
   checks: checks(['Evidence Package read safely', 'File fingerprint matches the registered one', 'Manifest structure and version', 'Manifest signature (Ed25519, key valid at that date)', 'Network (chain ID)', 'CertiChain registry contract', 'Blockchain reachable', 'Transaction receipt', 'Registration event for this certificate', 'File fingerprint anchored on-chain', 'Metadata fingerprint anchored on-chain', 'Issuer authorized at that date', 'Block finalized', 'Not revoked']),
@@ -243,7 +261,7 @@ const de: Messages = {
     MATCH_CHAIN_NOT_REFRESHED: { title: 'Stimmt überein, aber ohne Blockchain-Abfrage', explain: 'Datei und signiertes Manifest stimmen überein, aber der Status in der Blockchain konnte nicht aktualisiert werden. Das bedeutet nicht, dass die Registrierung falsch ist.', todo: 'Prüfe erneut mit Verbindung, um den aktuellen Status in der Blockchain zu bestätigen.' },
   },
   todoTitle: 'Was du tun kannst',
-  labels: { file: 'Datei', uci: 'Registrierung', registered: 'In der Blockchain gespeichert', registeredNote: 'Die Datei existierte spätestens zu diesem Zeitpunkt.', hash: 'SHA-256-Fingerabdruck', yourHash: 'Fingerabdruck deiner Datei', network: 'Netzwerk', issuer: 'Aussteller', validity: 'Angegebene Gültigkeit' },
+  labels: { file: 'Datei', uci: 'Registrierung', registered: 'In der Blockchain gespeichert', registeredNote: 'Die Datei existierte spätestens zu diesem Zeitpunkt.', hash: 'SHA-256-Fingerabdruck', yourHash: 'Fingerabdruck deiner Datei', network: 'Netzwerk', issuer: 'Aussteller', validity: 'Angegebene Gültigkeit', accountEmail: 'E-Mail des Kontoinhabers' },
   finalized: 'endgültig',
   notFinalized: 'noch nicht endgültig',
   block: 'Block',
@@ -251,6 +269,14 @@ const de: Messages = {
   validityInForce: 'gültig bis {date}',
   validityExpired: 'abgelaufen am {date}',
   validityNote: 'Die Gültigkeit hat die registrierende Person angegeben; sie ändert das Ergebnis nie.',
+  emailSeal: {
+    match: '{email} — stimmt mit der in der Registrierung versiegelten und signierten E-Mail überein',
+    mismatch: 'Die E-Mail im Paket stimmt nicht mit dem signierten Siegel überein und wird daher nicht angezeigt.',
+    not_included: 'Die Registrierung hat eine versiegelte E-Mail, aber dieses Paket wurde ohne sie heruntergeladen.',
+    unverified: 'Nicht prüfbar: Die Signatur des Manifests wurde nicht verifiziert.',
+    note: 'Es beweist, dass die Registrierung von einem Konto aus erfolgte, das diese E-Mail kontrollierte{date}. Es verifiziert nicht die Identität einer Person und ändert das Ergebnis nie.',
+    verifiedOn: ' (E-Mail bestätigt am {date})',
+  },
   unnamed: 'Datei ohne sichtbaren Namen',
   checksSummary: 'Alle {n} Prüfungen ansehen',
   checks: checks(['Nachweispaket sicher gelesen', 'Fingerabdruck der Datei stimmt mit dem registrierten überein', 'Aufbau und Version des Manifests', 'Signatur des Manifests (Ed25519, damals gültiger Schlüssel)', 'Netzwerk (Chain-ID)', 'Registrierungsvertrag von CertiChain', 'Blockchain erreichbar', 'Transaktionsbeleg', 'Registrierungsereignis dieses Zertifikats', 'Fingerabdruck der Datei in der Blockchain verankert', 'Fingerabdruck der Metadaten in der Blockchain verankert', 'Aussteller zu diesem Zeitpunkt berechtigt', 'Block endgültig', 'Nicht widerrufen']),
@@ -313,7 +339,7 @@ const fr: Messages = {
     MATCH_CHAIN_NOT_REFRESHED: { title: 'Correspond, sans interroger la blockchain', explain: 'Le fichier et le manifeste signé correspondent, mais l’état sur la blockchain n’a pas pu être actualisé. Cela ne signifie pas que l’enregistrement est faux.', todo: 'Vérifiez à nouveau avec une connexion pour confirmer l’état actuel sur la blockchain.' },
   },
   todoTitle: 'Ce que vous pouvez faire',
-  labels: { file: 'Fichier', uci: 'Enregistrement', registered: 'Enregistré sur la blockchain', registeredNote: 'Le fichier existait au plus tard à cette date.', hash: 'Empreinte SHA-256', yourHash: 'Empreinte de votre fichier', network: 'Réseau', issuer: 'Émetteur', validity: 'Validité déclarée' },
+  labels: { file: 'Fichier', uci: 'Enregistrement', registered: 'Enregistré sur la blockchain', registeredNote: 'Le fichier existait au plus tard à cette date.', hash: 'Empreinte SHA-256', yourHash: 'Empreinte de votre fichier', network: 'Réseau', issuer: 'Émetteur', validity: 'Validité déclarée', accountEmail: 'E-mail du titulaire' },
   finalized: 'définitif',
   notFinalized: 'pas encore définitif',
   block: 'bloc',
@@ -321,6 +347,14 @@ const fr: Messages = {
   validityInForce: 'valable jusqu’au {date}',
   validityExpired: 'expirée le {date}',
   validityNote: 'La validité a été déclarée par la personne qui a enregistré le fichier ; elle ne change jamais le résultat.'.replace(' ;', `${NB};`),
+  emailSeal: {
+    match: '{email} — correspond à l’e-mail scellé et signé dans l’enregistrement',
+    mismatch: 'L’e-mail inclus dans le paquet ne correspond pas au sceau signé : il n’est donc pas affiché.'.replace(' :', `${NB}:`),
+    not_included: 'L’enregistrement comporte un e-mail scellé, mais ce paquet a été téléchargé sans lui.',
+    unverified: 'Vérification impossible : la signature du manifeste n’a pas été vérifiée.'.replace(' :', `${NB}:`),
+    note: 'Cela prouve que l’enregistrement a été fait depuis un compte qui contrôlait cet e-mail{date}. Cela ne vérifie pas l’identité d’une personne et ne change jamais le résultat.',
+    verifiedOn: ' (e-mail vérifié le {date})',
+  },
   unnamed: 'Fichier sans nom visible',
   checksSummary: 'Voir les {n} contrôles',
   checks: checks(['Dossier de preuve lu en toute sécurité', 'L’empreinte du fichier correspond à celle enregistrée', 'Structure et version du manifeste', 'Signature du manifeste (Ed25519, clé valable à cette date)', 'Réseau (identifiant de chaîne)', 'Contrat d’enregistrement de CertiChain', 'Blockchain accessible', 'Reçu de la transaction', 'Événement d’enregistrement de ce certificat', 'Empreinte du fichier ancrée sur la blockchain', 'Empreinte des métadonnées ancrée sur la blockchain', 'Émetteur autorisé à cette date', 'Bloc définitif', 'Non révoqué']),
