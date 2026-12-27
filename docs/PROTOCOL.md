@@ -178,12 +178,14 @@ card     = {"count":<n>,"root":"<64 lowercase hex>","schema":"CertiChain-FileSet
 integrity.hash = SHA-256(UTF-8(card))            file.size_bytes = length of card in bytes
 ```
 
+`key`, `secret_i`, `SHA-256(file i)` and every node enter these hashes as their raw 32 bytes, never as hex text.
 `key` is 32 random bytes, different for every group. The secret of each leaf prevents whoever receives the proof of one
 file from testing whether another file they own is in the group.
 
 The signed manifest carries `file_set: { schema, count, root, total_bytes }`. The card rebuilt from `count` and `root` must
 give `integrity.hash`; otherwise the manifest is invalid. `total_bytes` is declared by the registrant. A manifest with an
-unknown `schema` is **not** invalid: the verifier reports that it cannot read the group.
+unknown `schema` is **not** invalid: the verifier reports that it cannot read the group (`UNVERIFIED`). The limit of 750 files is
+part of `CertiChain-FileSet-v1`: a larger limit needs a new schema.
 
 **Evidence that a file is in the group.** None of these is signed. They count only because they reproduce the registered
 fingerprint, and a verifier must discard them if they do not:
@@ -201,10 +203,13 @@ fingerprint, and a verifier must discard them if they do not:
    ```
 
    Files are numbered from 1, consecutively. Every line that is not `key:`, `files:` or a numbered file is free text and is
-   ignored. Readers should accept a BOM, UTF-16, any line ending, and spaces instead of tabs.
+   ignored. Readers should accept a BOM, UTF-16, any line ending, spaces instead of tabs, and hex in either case. The whole list is
+   rejected if the first line is missing, `key:` or `files:` is missing or repeated, the numbering has a gap, or the total differs.
+   A reader may refuse files larger than 2 MiB.
 3. `file_set_proofs` in `verification-proof.json`: `[{ sha256, proof }]`, where
    `proof = { schema, index, count, secret, path }` and `path` goes from leaf to root. Verify it with the inclusion algorithm
-   of RFC 9162 §2.1.3.2: the side of each hash follows from `index` and `count`, never from the presenter.
+   of RFC 9162 §2.1.3.2: the side of each hash follows from `index` and `count`, never from the presenter. Then rebuild the card with
+   `count` and the resulting root. Unknown keys are ignored. If a `sha256` appears more than once, one valid proof is enough.
 4. A **proofs file** (JSON) that replaces the package when the holder hid their details:
 
    ```
@@ -215,7 +220,9 @@ fingerprint, and a verifier must discard them if they do not:
      "file_set_proofs": [ … ] }
    ```
 
-   The registered fingerprint and its size are recomputed from the card. It has no signature, so the blockchain must confirm it.
+   The registered fingerprint and its size are recomputed from the card. It has no signature, so the blockchain must confirm it, on
+   the chain and contract the verifier expects (§3). `blockchain` may also carry `chain_id` and `contract_address`; they are
+   informative. A later version of `format`, or an unknown `schema`, is not invalid: the verifier cannot read it (`UNVERIFIED`).
 
 **Result of each file:**
 
@@ -227,8 +234,8 @@ fingerprint, and a verifier must discard them if they do not:
 | `unreadable` | The file could not be read. |
 
 Result state (§7): any `not_in_set` → `MISMATCH`; otherwise any `undetermined` or `unreadable` → `UNVERIFIED`; all `match` → as for a
-single file. If neither the manifest signature nor the blockchain event was verified, `MISMATCH` becomes
-`BLOCKCHAIN_UNAVAILABLE`, and the result of each file must not be presented as proven.
+single file. If neither the manifest signature nor the blockchain event was verified, those two states
+become `BLOCKCHAIN_UNAVAILABLE` (the second one only if the network could not be reached), and the result of each file must not be presented as proven.
 
 The fingerprints prove the **content** of each file. Names, folders and sizes are informative: changing them in a list goes
 unnoticed. The registration does not show that the group is complete. Verifiers 1.0.0 and 1.1.0 accept the package of a group

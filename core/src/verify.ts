@@ -158,9 +158,10 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
     }
   } else if (input.proofsFile) {
     const p = parseProofsFile(input.proofsFile);
-    set('package', p ? 'pass' : 'fail', p ? undefined : 'malformed_proofs_file');
-    presented = p?.presented;
-    proofs.push(p?.proofs);
+    if (p === 'unsupported') set('package', 'skipped', 'unsupported_file_set');
+    else set('package', p ? 'pass' : 'fail', p ? undefined : 'malformed_proofs_file');
+    presented = p && p !== 'unsupported' ? p.presented : undefined;
+    if (p && p !== 'unsupported') proofs.push(p.proofs);
   } else {
     set('package', 'skipped');
     if (input.manifest) {
@@ -274,8 +275,9 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
     const st = (id: CheckId) => checks.get(id)?.status;
     const backed = st('manifest_signature') === 'pass' || st('event') === 'pass';
     fileSet.reliable = backed && list.every((c) => c.status !== 'fail' || c.id === 'file_hash');
-    // Sin firma ni blockchain nada respalda el registro: decir «es auténtico, pero este archivo no está» sería falso.
-    if (state === 'MISMATCH' && !backed) state = 'BLOCKCHAIN_UNAVAILABLE';
+    // Sin firma ni blockchain nada respalda el registro: decir «es auténtico, pero este archivo no está» sería falso. Lo que falta
+    // es la red, y es lo que se dice.
+    if (!backed && files.length && (state === 'MISMATCH' || (state === 'UNVERIFIED' && st('network') === 'unavailable'))) state = 'BLOCKCHAIN_UNAVAILABLE';
   }
   const validity = evaluateValidity(validUntil, now);
   // El sello solo es creíble con el manifiesto válido, de ESTE certificado y con la firma verificada.
@@ -311,6 +313,8 @@ async function hashAll(files: readonly { name?: string | null; data: FileInput }
   for (const { name, data } of files) {
     let digest: string | null;
     try {
+      // Una carpeta llega como un archivo de 0 bytes: solo `arrayBuffer` entero dice que no se puede leer (`slice` devuelve vacío).
+      if (!isHashObj(data) && !(data instanceof Uint8Array) && data.size === 0) await data.arrayBuffer();
       digest = isHashObj(data) ? data.sha256.toLowerCase() : await sha256Stream(data, { onProgress: (done) => onProgress?.(before + done, total) });
     } catch {
       digest = null;

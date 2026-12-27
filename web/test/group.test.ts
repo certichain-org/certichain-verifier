@@ -30,8 +30,8 @@ function open(lang = 'es-ES', rpc: string | null = 'rpc/group.json') {
   el<HTMLTextAreaElement>('rpc').value = 'https://rpc.test';
   el<HTMLTextAreaElement>('identity').value = readFileSync(`${VEC}identity.json`, 'utf8');
   /** Como un input real: poner value = '' vacía la selección. */
-  const choose = (id: string, ...paths: string[]) => {
-    let files = paths.map(vecFile);
+  const choose = (id: string, ...paths: (string | File)[]) => {
+    let files = paths.map((p) => (typeof p === 'string' ? vecFile(p) : p));
     const input = el(id);
     Object.defineProperty(input, 'files', { configurable: true, get: () => files });
     Object.defineProperty(input, 'value', { configurable: true, get: () => files[0]?.name ?? '', set: () => { files = []; } });
@@ -137,6 +137,43 @@ describe('resultado', () => {
     expect((await q.verify()).dataset.state).toBe('BLOCKCHAIN_UNAVAILABLE');
     expect(q.el('files-box').hidden).toBe(true);
     expect(q.rows()).toEqual([]);
+  });
+
+  it('pulsar Verificar antes de que se lea el paquete no pierde la lista elegida', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-share.zip');
+    p.choose('list', 'lists/group.txt');
+    p.choose('file', 'files/group/1.txt');
+    expect((await p.verify()).dataset.state).toBe('VALID_MATCH');
+  });
+
+  it('un archivo de pruebas no presume de una firma que no lleva; con BOM o una línea en blanco también se lee', async () => {
+    for (const before of ['', '\ufeff', '\n']) {
+      const p = open();
+      p.choose('zip', new File([before + readFileSync(`${VEC}lists/group-proofs.json`, 'utf8')], 'p.json'));
+      p.choose('file', 'files/group/2.txt');
+      expect((await p.verify()).dataset.state).toBe('VALID_MATCH');
+      expect(p.el('explain').textContent).toBe(es.validUnsigned);
+    }
+  });
+
+  it('nada coincide: no dice «no todo»; un formato más nuevo y varios archivos para uno tienen su explicación', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-complete.zip');
+    p.choose('file', 'files/other.txt');
+    await p.verify();
+    expect(p.el('state').textContent).toBe('No coincide. Archivos en el registro: 0 de 1');
+    const q = open();
+    q.choose('zip', new File([readFileSync(`${VEC}lists/group-proofs.json`, 'utf8').replace('FileSetProofs-v1', 'FileSetProofs-v2')], 'p.json'));
+    q.choose('file', 'files/group/2.txt');
+    await q.verify();
+    expect(q.el('explain').textContent).toBe(es.states.unsupported.explain);
+    const s = open('es', 'rpc/valid.json');
+    s.choose('zip', 'packages/valid.zip');
+    await new Promise((r) => setTimeout(r, 100));
+    s.choose('file', 'files/original.txt', 'files/other.txt');
+    await s.verify();
+    expect(s.el('state').textContent).toBe(es.oneFile.title);
   });
 
   it('sin archivos: pide elegirlos', async () => {

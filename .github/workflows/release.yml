@@ -40,7 +40,7 @@ jobs:
           cat > notes.md <<NOTES
           **certichain-verifier ${GITHUB_REF_NAME}** — independent verifier for CertiChain Evidence Packages.
 
-          **How to use it:** download \`certichain-verifier.html\`, open it in any browser (it works from disk, nothing to install), choose the Evidence Package (\`.zip\`) and the original file, and press **Verify**. Available in English, Español, Deutsch and Français.
+          **How to use it:** download \`certichain-verifier.html\`, open it in any browser (it works from disk, nothing to install), choose the Evidence Package (\`.zip\`) and the original file (or one or more files, if the registration covers a group), and press **Verify**. Available in English, Español, Deutsch and Français.
 
           **Check it is authentic:** its SHA-256 must be
 

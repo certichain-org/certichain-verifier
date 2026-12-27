@@ -40,8 +40,17 @@ describe('fórmula', () => {
     for (const bad of [
       { ...p, index: 1 }, { ...p, count: 8 }, { ...p, count: 6 }, { ...p, index: -1 }, { ...p, count: 751 }, { ...p, index: 0.5 },
       { ...p, secret: 'f'.repeat(64) }, { ...p, path: p.path.slice(1) }, { ...p, path: [...p.path, 'a'.repeat(64)] }, { ...p, path: [...p.path].reverse() },
-      { ...p, path: new Array(3) }, { ...p, extra: 1 }, { ...p, schema: 'v2' }, null, undefined, 5, 'x', [], {},
+      { ...p, path: new Array(3) }, { ...p, schema: 'v2' }, null, undefined, 5, 'x', [], {},
     ]) expect(verifyFileInSet(d0, bad, h), JSON.stringify(bad)).toBe(false);
+  });
+
+  it('una clave desconocida se ignora, y una prueba repetida vale si alguna es buena, en cualquier orden', () => {
+    const sha256 = vector.files[0]!;
+    const good = { sha256, proof: { ...vector.proofs[0], note: 'x' } };
+    const bad = { sha256, proof: vector.proofs[1] };
+    for (const list of [[good], [good, bad], [bad, good]]) {
+      expect(checkFilesInSet([{ name: null, sha256 }], { lists: [], proofs: [list] }, vector.registered_hash).files[0]!.status).toBe('match');
+    }
   });
 
   it('750 archivos sí, 751 y 0 no', () => {
@@ -134,6 +143,27 @@ describe('verify — grupos', () => {
     expect(r.fileSet!.files.map((f) => f.status)).toEqual(['unreadable', 'match']);
     expect(r.state).toBe('UNVERIFIED');
     expect(r.checks.find((c) => c.id === 'file_hash')).toMatchObject({ status: 'skipped', reason: 'unreadable_file' });
+  });
+
+  it('una carpeta arrastrada (0 bytes, ilegible) nunca da «no está»', async () => {
+    const folder = { name: 'fotos', data: { size: 0, slice: () => new Blob([]), arrayBuffer: async () => { throw new DOMException('x', 'NotFoundError'); } } as unknown as Blob };
+    const r = await verify({ zip: vec('packages/group-complete.zip'), files: [folder], expected }, opts());
+    expect(r.fileSet!.files[0]!.status).toBe('unreadable');
+    expect(r.state).toBe('UNVERIFIED');
+  });
+
+  it('un formato futuro no es una prueba falsa: «sin confirmar»', async () => {
+    const v = JSON.parse(new TextDecoder().decode(vec('lists/group-proofs.json')));
+    for (const next of [{ ...v, format: 'CertiChain-FileSetProofs-v2' }, { ...v, file_set: { schema: 'CertiChain-FileSet-v2' } }]) {
+      const r = await verify({ proofsFile: strToU8(JSON.stringify(next)), files: [file(2)], expected }, opts());
+      expect(r.state).toBe('UNVERIFIED');
+      expect(r.checks[0]).toMatchObject({ id: 'package', status: 'skipped', reason: 'unsupported_file_set' });
+    }
+  });
+
+  it('pruebas sin red que no cubren el archivo: el problema es la red', async () => {
+    const r = await verify({ proofsFile: vec('lists/group-proofs.json'), files: [file(1)], expected }, opts(false));
+    expect(r.state).toBe('BLOCKCHAIN_UNAVAILABLE');
   });
 
   it('el progreso suma todos los archivos', async () => {

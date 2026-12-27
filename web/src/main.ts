@@ -8,6 +8,7 @@ import {
   DEFAULT_POLYGON_RPCS,
   DEFAULT_ZIP_LIMITS,
   FILE_LIST_MAX_BYTES,
+  FILE_SET_SCHEMA,
   fileSetHash,
   hashOfFileSet,
   listFromPackage,
@@ -62,9 +63,10 @@ const count = (n: number) => new Intl.NumberFormat(INTL[lang]).format(n);
 /** Pinta el estado de una zona de archivo (vacía / elegida). */
 function paintDrop(id: DropId): void {
   const zone = document.querySelector<HTMLElement>(`[data-drop="${id}"]`)!;
-  const files = [...($<HTMLInputElement>(id).files ?? [])];
-  const f = files[0];
   const many = id === 'file' && group !== null;
+  const all = [...($<HTMLInputElement>(id).files ?? [])];
+  const files = id === 'file' ? all : all.slice(0, 1); // del paquete y de la lista solo se usa uno
+  const f = files[0];
   const step = id === 'zip' ? m().step1 : id === 'list' ? m().group.list : many ? m().group.step2 : m().step2;
   zone.classList.toggle('filled', !!f);
   zone.querySelector('.name')!.textContent = !f ? step.drop : files.length > 1 ? fill(m().group.selected, { n: count(files.length) }) : f.name;
@@ -82,7 +84,8 @@ function paintForm(): void {
   for (const id of ['zip', 'list', 'file'] as const) paintDrop(id);
 }
 
-const isJson = (b: Uint8Array) => b[0] === 0x7b; // «{»: archivo de pruebas; un ZIP empieza por «PK»
+/** Archivo de pruebas (JSON) y no un ZIP. Un editor puede haberle agregado un BOM o espacios. */
+const isJson = (b: Uint8Array) => /^\s*\{/.test(new TextDecoder().decode(b.subarray(0, 64)));
 
 async function inspectPackage(): Promise<void> {
   const f = $<HTMLInputElement>('zip').files?.[0];
@@ -93,7 +96,8 @@ async function inspectPackage(): Promise<void> {
       const read = (b: Uint8Array | undefined) => (b ? JSON.parse(new TextDecoder().decode(b)) : null);
       const zip = isJson(bytes) ? null : readEvidenceZip(bytes);
       const set = (zip ? read(zip['manifest.json']) : read(bytes))?.file_set;
-      if (set) {
+      // Un esquema más nuevo se trata como un registro corriente: `verify` dirá que hace falta otra versión.
+      if (set?.schema === FILE_SET_SCHEMA) {
         found = { count: Number.isInteger(set.count) ? set.count : 0, hasList: false };
         // Una lista que no reproduce la huella no sirve: se sigue ofreciendo aportar otra.
         const list = zip && listFromPackage(read(zip['verification-proof.json'])?.file_set_list);
@@ -148,16 +152,18 @@ const short = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}
 function groupState(r: VerifyResult, g: FileSetResult) {
   if (!g.reliable) return null;
   const s = m().group.states;
+  if (!g.supported) return s.unsupported;
   const has = (x: string) => g.files.some((f) => f.status === x);
   switch (r.state) {
     case 'VALID_MATCH':
-      return s.valid;
+      // Un archivo de pruebas no lleva firma: no se puede decir que sea auténtica.
+      return r.checks.some((c) => c.id === 'manifest_signature' && c.status === 'pass') ? s.valid : { ...s.valid, explain: m().group.validUnsigned };
     case 'MISMATCH':
-      return s.mismatch;
+      return has('match') ? s.mismatch : { ...s.mismatch, title: m().group.noneTitle };
     case 'MATCH_CHAIN_NOT_REFRESHED':
       return s.offline;
     case 'UNVERIFIED':
-      return !g.files.length ? s.noFiles : !g.supported ? s.unsupported : has('undetermined') ? s.listNeeded : has('unreadable') ? s.unreadable : null;
+      return !g.files.length ? s.noFiles : has('undetermined') ? s.listNeeded : has('unreadable') ? s.unreadable : null;
     default:
       return null;
   }
@@ -188,7 +194,9 @@ function renderFiles(g: FileSetResult | undefined): void {
 function render(r: VerifyResult): void {
   last = r;
   const g = r.fileSet;
-  const t = (g && groupState(r, g)) ?? m().states[r.state];
+  const why = (id: string) => r.checks.find((c) => c.id === id)?.reason;
+  const special = why('package') === 'unsupported_file_set' ? m().group.states.unsupported : why('file_hash') === 'one_file_expected' ? m().group.oneFile : null;
+  const t = (g ? groupState(r, g) : r.state === 'UNVERIFIED' ? special : null) ?? m().states[r.state];
   const totals = { ok: count(g?.files.filter((f) => f.status === 'match').length ?? 0), n: count((g?.files.length || g?.count) ?? 0) };
   const L = m().labels;
   $('state').textContent = fill(t.title, totals);
@@ -200,7 +208,7 @@ function render(r: VerifyResult): void {
   const cert = r.certificate;
   if (g) {
     const size = g.totalBytes ? [text('small', fill(m().group.size, { size: formatBytes(g.totalBytes) }))] : [];
-    rows.push(row(m().group.content, [text('span', g.count ? fill(m().group.title, { n: count(g.count) }) : m().unnamed), ...size]));
+    if (g.count) rows.push(row(m().group.content, [text('span', fill(m().group.title, { n: count(g.count) })), ...size]));
   } else if (cert?.manifest) rows.push(row(L.file, cert.manifest.file.name ?? m().unnamed));
   if (cert?.uci) rows.push(row(L.uci, [text('b', cert.uci)]));
   if (r.facts.blockTimestamp) {
@@ -275,8 +283,19 @@ function render(r: VerifyResult): void {
 async function onSubmit(e?: Event): Promise<void> {
   e?.preventDefault();
   const btn = $<HTMLButtonElement>('verify');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    // Si mientras se lee un paquete se elige otro, se espera también al nuevo.
+    for (let seen; seen !== inspecting; ) await (seen = inspecting);
+    await run();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function run(): Promise<void> {
   const progress = $('progress');
-  await inspecting;
   const zip = $<HTMLInputElement>('zip').files?.[0];
   const list = group && !group.hasList ? $<HTMLInputElement>('list').files?.[0] : undefined;
   const files = [...($<HTMLInputElement>('file').files ?? [])];
@@ -293,7 +312,6 @@ async function onSubmit(e?: Event): Promise<void> {
     progress.textContent = m().errors.tooLarge;
     return;
   }
-  btn.disabled = true;
   progress.textContent = m().verifying;
   try {
     const pkg = zip ? new Uint8Array(await zip.arrayBuffer()) : undefined;
@@ -316,8 +334,6 @@ async function onSubmit(e?: Event): Promise<void> {
     render(result);
   } catch (err) {
     progress.textContent = fill(m().errors.failed, { error: (err as Error)?.message ?? String(err) });
-  } finally {
-    btn.disabled = false;
   }
 }
 

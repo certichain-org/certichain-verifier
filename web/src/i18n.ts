@@ -63,6 +63,11 @@ export interface Messages {
     inList: string;
     filesNote: string;
     check: string;
+    /** Válido sin firma: solo con un archivo de pruebas. */
+    validUnsigned: string;
+    noneTitle: string;
+    /** Varios archivos elegidos para un registro de uno solo. */
+    oneFile: State;
     states: Record<'valid' | 'mismatch' | 'offline' | 'noFiles' | 'listNeeded' | 'unreadable' | 'unsupported', State>;
   };
   unnamed: string;
@@ -154,12 +159,15 @@ const es: Messages = {
     hash: 'Huella SHA-256 del grupo',
     registeredNote: 'Los archivos del grupo existían, a más tardar, en esta fecha.',
     listLabel: 'Lista de archivos',
-    listStatus: { match: 'Reproduce la huella registrada', mismatch: 'No reproduce la huella registrada, así que no se usó. Puede estar incompleta o alterada.', not_included: 'No está en este paquete' },
+    listStatus: { match: 'Reproduce la huella registrada', mismatch: 'No reproduce la huella registrada, así que no se usó. Puede estar incompleta, alterada o en un formato más nuevo.', not_included: 'No está en este paquete' },
     filesTitle: 'Tus archivos',
     file: { match: 'Está en el registro', not_in_set: 'No está en el registro', undetermined: 'Sin confirmar', unreadable: 'No se pudo leer' },
     inList: 'En la lista: {path}',
     filesNote: 'La huella demuestra el contenido de cada archivo. Los nombres y las carpetas de la lista son informativos.',
     check: 'Los archivos elegidos forman parte del grupo registrado',
+    validUnsigned: 'Lo que elegiste forma parte del grupo registrado, sin un solo byte cambiado. El registro en la blockchain es auténtico. Este archivo de pruebas no lleva la firma de CertiChain; el Paquete de Evidencia sí.',
+    noneTitle: 'No coincide. Archivos en el registro: {ok} de {n}',
+    oneFile: { title: 'Elige un solo archivo', explain: 'Este registro es de un solo archivo, y elegiste varios.', todo: 'Elige solo el archivo original y vuelve a pulsar Verificar.' },
     states: {
       valid: { title: 'Válido. Archivos en el registro: {ok} de {n}', explain: 'Lo que elegiste forma parte del grupo registrado, sin un solo byte cambiado. La firma de CertiChain y el registro en la blockchain son auténticos.', todo: 'Puedes descargar el informe para adjuntarlo como constancia de esta comprobación.' },
       mismatch: { title: 'No todo coincide. Archivos en el registro: {ok} de {n}', explain: 'El registro es auténtico, pero lo marcado como «No está en el registro» no forma parte del grupo. Aunque se vea igual, al menos un byte es distinto.', todo: 'Comprueba que elegiste los originales, sin editar, comprimir ni convertir. Al reenviar fotos por mensajería, el archivo cambia. Si elegiste un .zip con los archivos, extráelos primero.' },
@@ -190,7 +198,7 @@ const es: Messages = {
     checksBody: 'Que la huella SHA-256 de tu archivo es la registrada; que el manifiesto lo firmó CertiChain con una clave vigente en esa fecha; y que la transacción existe en Polygon, en el contrato de CertiChain, en un bloque definitivo y sin revocar.',
     scopeTitle: 'Qué no prueba',
     scopeBody: 'El registro demuestra que el archivo existía en esa fecha y que no cambió. No acredita por sí solo la autoría, la titularidad ni la veracidad del contenido.',
-    groupTitle: 'Si registraste un grupo de archivos',
+    groupTitle: 'Si el registro es de un grupo de archivos',
     groupBody: 'Elige el Paquete de Evidencia y uno o varios archivos del grupo: verás el resultado de cada uno. Si el paquete se descargó para compartir, no trae la lista de archivos: agrega también la Lista de archivos (.txt). El registro no demuestra que el grupo esté completo.',
   },
   authentic: { title: '¿Es este el verificador auténtico?', before: 'Compara la huella SHA-256 de este archivo con la publicada en ', link: RELEASES, after: '. Si coinciden, es exactamente el código publicado.' },
@@ -261,12 +269,15 @@ const en: Messages = {
     hash: 'SHA-256 fingerprint of the group',
     registeredNote: 'The files in the group existed no later than this date.',
     listLabel: 'File list',
-    listStatus: { match: 'Reproduces the registered fingerprint', mismatch: 'It does not reproduce the registered fingerprint, so it was not used. It may be incomplete or altered.', not_included: 'Not in this package' },
+    listStatus: { match: 'Reproduces the registered fingerprint', mismatch: 'It does not reproduce the registered fingerprint, so it was not used. It may be incomplete, altered or in a newer format.', not_included: 'Not in this package' },
     filesTitle: 'Your files',
     file: { match: 'In the registration', not_in_set: 'Not in the registration', undetermined: 'Not confirmed', unreadable: 'Could not be read' },
     inList: 'In the list: {path}',
     filesNote: 'The fingerprint proves the content of each file. Names and folders in the list are informative.',
     check: 'The chosen files are part of the registered group',
+    validUnsigned: 'What you chose is part of the registered group, without a single byte changed. The blockchain record is authentic. This proofs file does not carry CertiChain’s signature; the Evidence Package does.',
+    noneTitle: 'No match. Files in the registration: {ok} of {n}',
+    oneFile: { title: 'Choose only one file', explain: 'This registration covers a single file, and you chose several.', todo: 'Choose only the original file, then press Verify again.' },
     states: {
       valid: { title: 'Valid. Files in the registration: {ok} of {n}', explain: 'What you chose is part of the registered group, without a single byte changed. CertiChain’s signature and the blockchain record are authentic.', todo: 'You can download the report and attach it as a record of this check.' },
       mismatch: { title: 'Not everything matches. Files in the registration: {ok} of {n}', explain: 'The registration is authentic, but anything marked “Not in the registration” is not part of the group. Even if it looks the same, at least one byte differs.', todo: 'Make sure you chose the originals, not edited, compressed or converted. Forwarding photos through messaging apps changes the file. If you chose a .zip containing the files, extract them first.' },
@@ -297,7 +308,7 @@ const en: Messages = {
     checksBody: 'That your file’s SHA-256 fingerprint is the registered one; that CertiChain signed the manifest with a key valid at that date; and that the transaction exists on Polygon, in CertiChain’s contract, in a finalized block and not revoked.',
     scopeTitle: 'What it does not prove',
     scopeBody: 'The registration shows that the file existed on that date and has not changed. On its own it does not establish authorship, ownership or the truth of the contents.',
-    groupTitle: 'If you registered a group of files',
+    groupTitle: 'If the registration covers a group of files',
     groupBody: 'Choose the Evidence Package and one or more files of the group: you will see the result for each one. A package downloaded for sharing does not contain the list of files: also add the File list (.txt). The registration does not show that the group is complete.',
   },
   authentic: { title: 'Is this the authentic verifier?', before: 'Compare this file’s SHA-256 fingerprint with the one published at ', link: RELEASES, after: '. If they match, it is exactly the published code.' },
@@ -368,12 +379,15 @@ const de: Messages = {
     hash: 'SHA-256-Fingerabdruck der Gruppe',
     registeredNote: 'Die Dateien der Gruppe existierten spätestens zu diesem Zeitpunkt.',
     listLabel: 'Dateiliste',
-    listStatus: { match: 'Ergibt den registrierten Fingerabdruck', mismatch: 'Sie ergibt nicht den registrierten Fingerabdruck und wurde daher nicht verwendet. Sie ist möglicherweise unvollständig oder verändert.', not_included: 'Nicht in diesem Paket' },
+    listStatus: { match: 'Ergibt den registrierten Fingerabdruck', mismatch: 'Sie ergibt nicht den registrierten Fingerabdruck und wurde daher nicht verwendet. Sie ist möglicherweise unvollständig, verändert oder in einem neueren Format.', not_included: 'Nicht in diesem Paket' },
     filesTitle: 'Deine Dateien',
     file: { match: 'In der Registrierung', not_in_set: 'Nicht in der Registrierung', undetermined: 'Nicht bestätigt', unreadable: 'Nicht lesbar' },
     inList: 'In der Liste: {path}',
     filesNote: 'Der Fingerabdruck beweist den Inhalt jeder Datei. Namen und Ordner in der Liste dienen nur zur Information.',
     check: 'Die gewählten Dateien gehören zur registrierten Gruppe',
+    validUnsigned: 'Deine Auswahl gehört zur registrierten Gruppe, ohne ein einziges geändertes Byte. Der Eintrag in der Blockchain ist echt. Diese Nachweisdatei trägt nicht die Signatur von CertiChain, das Nachweispaket dagegen schon.',
+    noneTitle: 'Keine Übereinstimmung. Dateien in der Registrierung: {ok} von {n}',
+    oneFile: { title: 'Wähle nur eine Datei', explain: 'Diese Registrierung gehört zu einer einzelnen Datei, und du hast mehrere gewählt.', todo: 'Wähle nur die Originaldatei und klicke erneut auf Prüfen.' },
     states: {
       valid: { title: 'Gültig. Dateien in der Registrierung: {ok} von {n}', explain: 'Deine Auswahl gehört zur registrierten Gruppe, ohne ein einziges geändertes Byte. Die Signatur von CertiChain und der Eintrag in der Blockchain sind echt.', todo: 'Du kannst den Bericht herunterladen und als Beleg dieser Prüfung beifügen.' },
       mismatch: { title: 'Nicht alles stimmt überein. Dateien in der Registrierung: {ok} von {n}', explain: 'Die Registrierung ist echt, aber was als „Nicht in der Registrierung“ markiert ist, gehört nicht zur Gruppe. Auch wenn es gleich aussieht, ist mindestens ein Byte anders.', todo: 'Prüfe, ob du die Originale gewählt hast, nicht bearbeitet, komprimiert oder umgewandelt. Das Weiterleiten von Fotos über Messenger verändert die Datei. Wenn du eine .zip-Datei mit den Dateien gewählt hast, entpacke sie zuerst.' },
@@ -404,7 +418,7 @@ const de: Messages = {
     checksBody: 'Dass der SHA-256-Fingerabdruck deiner Datei der registrierte ist; dass CertiChain das Manifest mit einem damals gültigen Schlüssel signiert hat; und dass die Transaktion auf Polygon existiert, im Vertrag von CertiChain, in einem endgültigen Block und nicht widerrufen.',
     scopeTitle: 'Was es nicht beweist',
     scopeBody: 'Die Registrierung zeigt, dass die Datei zu diesem Zeitpunkt existierte und sich nicht verändert hat. Allein belegt sie weder Urheberschaft noch Eigentum oder die Richtigkeit des Inhalts.',
-    groupTitle: 'Wenn du eine Gruppe von Dateien registriert hast',
+    groupTitle: 'Wenn die Registrierung zu einer Gruppe von Dateien gehört',
     groupBody: 'Wähle das Nachweispaket und eine oder mehrere Dateien der Gruppe: Du siehst das Ergebnis für jede Datei. Ein zum Teilen heruntergeladenes Paket enthält die Dateiliste nicht: Füge dann auch die Dateiliste (.txt) hinzu. Die Registrierung beweist nicht, dass die Gruppe vollständig ist.',
   },
   authentic: { title: 'Ist das das echte Prüfprogramm?', before: 'Vergleiche den SHA-256-Fingerabdruck dieser Datei mit dem auf ', link: RELEASES, after: ' veröffentlichten. Stimmen sie überein, ist es genau der veröffentlichte Code.' },
@@ -475,12 +489,15 @@ const fr: Messages = {
     hash: 'Empreinte SHA-256 du groupe',
     registeredNote: 'Les fichiers du groupe existaient au plus tard à cette date.',
     listLabel: 'Liste des fichiers',
-    listStatus: { match: 'Reproduit l’empreinte enregistrée', mismatch: 'Elle ne reproduit pas l’empreinte enregistrée et n’a donc pas été utilisée. Elle est peut-être incomplète ou modifiée.', not_included: 'Absente de ce dossier' },
+    listStatus: { match: 'Reproduit l’empreinte enregistrée', mismatch: 'Elle ne reproduit pas l’empreinte enregistrée et n’a donc pas été utilisée. Elle est peut-être incomplète, modifiée ou dans un format plus récent.', not_included: 'Absente de ce dossier' },
     filesTitle: 'Vos fichiers',
     file: { match: 'Présent dans l’enregistrement', not_in_set: 'Absent de l’enregistrement', undetermined: 'Non confirmé', unreadable: 'Lecture impossible' },
     inList: `Dans la liste${NB}: {path}`,
     filesNote: 'L’empreinte prouve le contenu de chaque fichier. Les noms et les dossiers de la liste sont donnés à titre indicatif.',
     check: 'Les fichiers choisis font partie du groupe enregistré',
+    validUnsigned: 'Votre sélection fait partie du groupe enregistré, sans un seul octet modifié. L’enregistrement sur la blockchain est authentique. Ce fichier de preuves ne porte pas la signature de CertiChain, contrairement au dossier de preuve.',
+    noneTitle: `Aucune correspondance. Fichiers dans l’enregistrement${NB}: {ok} sur {n}`,
+    oneFile: { title: 'Choisissez un seul fichier', explain: 'Cet enregistrement porte sur un seul fichier, et vous en avez choisi plusieurs.', todo: 'Choisissez uniquement le fichier original, puis cliquez à nouveau sur Vérifier.' },
     states: {
       valid: { title: `Valide. Fichiers dans l’enregistrement${NB}: {ok} sur {n}`, explain: 'Votre sélection fait partie du groupe enregistré, sans un seul octet modifié. La signature de CertiChain et l’enregistrement sur la blockchain sont authentiques.', todo: 'Vous pouvez télécharger le rapport et le joindre comme trace de cette vérification.' },
       mismatch: { title: `Tout ne correspond pas. Fichiers dans l’enregistrement${NB}: {ok} sur {n}`, explain: `L’enregistrement est authentique, mais ce qui est marqué «${NB}Absent de l’enregistrement${NB}» ne fait pas partie du groupe. Même si l’apparence est identique, au moins un octet diffère.`, todo: 'Vérifiez que vous avez choisi les originaux, sans modification, compression ni conversion. Transférer des photos par messagerie modifie le fichier. Si vous avez choisi un .zip contenant les fichiers, extrayez-les d’abord.' },
@@ -511,7 +528,7 @@ const fr: Messages = {
     checksBody: 'Que l’empreinte SHA-256 de votre fichier est celle enregistrée ; que CertiChain a signé le manifeste avec une clé valable à cette date ; et que la transaction existe sur Polygon, dans le contrat de CertiChain, dans un bloc définitif et non révoquée.'.replace(/ ;/g, `${NB};`),
     scopeTitle: 'Ce que cela ne prouve pas',
     scopeBody: 'L’enregistrement montre que le fichier existait à cette date et qu’il n’a pas changé. À lui seul, il n’établit ni la paternité, ni la propriété, ni la véracité du contenu.',
-    groupTitle: 'Si vous avez enregistré un groupe de fichiers',
+    groupTitle: 'Si l’enregistrement porte sur un groupe de fichiers',
     groupBody: `Choisissez le dossier de preuve et un ou plusieurs fichiers du groupe${NB}: vous verrez le résultat de chacun. Un dossier téléchargé pour être partagé ne contient pas la liste des fichiers${NB}: ajoutez aussi la Liste des fichiers (.txt). L’enregistrement ne prouve pas que le groupe est complet.`,
   },
   authentic: { title: `Est-ce le vérificateur authentique${NB}?`, before: 'Comparez l’empreinte SHA-256 de ce fichier avec celle publiée sur ', link: RELEASES, after: '. Si elles correspondent, c’est exactement le code publié.' },

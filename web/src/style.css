@@ -72,7 +72,7 @@ aside dd{margin:2px 0 10px 18px;color:var(--muted)}
 .seal .core{fill:var(--tone)}
 .seal path{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;display:none}
 .verdict[data-tone=ok] .i-ok,.verdict[data-tone=bad] .i-bad,.verdict[data-tone=warn] .i-warn{display:inline}
-.vhead h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.01em;color:var(--tone-ink)}
+.vhead h2{margin:0;text-wrap:balance;font-size:24px;line-height:1.2;letter-spacing:-.01em;color:var(--tone-ink)}
 .vhead p{margin:6px 0 0;color:var(--muted)}
 .kv{width:100%;border-collapse:collapse;margin:20px 0 4px;font-size:15px}
 .kv td{padding:9px 0;border-top:1px solid var(--line);vertical-align:top}

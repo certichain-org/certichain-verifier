@@ -18,7 +18,8 @@ export const FILE_LIST_FORMAT = 'CertiChain-FileList-v1';
 export const FILE_SET_PROOFS_FORMAT = 'CertiChain-FileSetProofs-v1';
 export const FILE_SET_MAX_FILES = 750;
 /** 750 rutas con sus huellas ocupan menos de 1 MB; más que esto no es una Lista de archivos. */
-export const FILE_LIST_MAX_BYTES = 8 * 1024 * 1024;
+export const FILE_LIST_MAX_BYTES = 2 * 1024 * 1024;
+const PROOFS_FILE_MAX_BYTES = 8 * 1024 * 1024;
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
 const LEAF_LABEL = utf8('CertiChain-FileSet-Leaf-v1\0');
@@ -67,7 +68,7 @@ export interface FileSetProof {
 }
 
 function parseProof(raw: unknown): FileSetProof | null {
-  if (!isObj(raw) || Object.keys(raw).sort().join() !== 'count,index,path,schema,secret') return null;
+  if (!isObj(raw)) return null; // las claves desconocidas se ignoran: no intervienen en el cálculo
   const { schema, index, count, secret, path } = raw;
   if (schema !== FILE_SET_SCHEMA || !isCount(count) || !isHash(secret)) return null;
   if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= count) return null;
@@ -152,9 +153,13 @@ export function parseFileList(bytes: Uint8Array): FileList | null {
 }
 
 /** Pruebas sueltas: `[{ sha256, proof }]`. Lo que no tiene esa forma se ignora. */
-function proofsByDigest(raw: unknown): Map<string, unknown> {
-  const out = new Map<string, unknown>();
-  if (Array.isArray(raw)) for (const e of raw.slice(0, FILE_SET_MAX_FILES)) if (isObj(e) && isHash(e.sha256)) out.set(e.sha256, e.proof);
+function proofsByDigest(raw: unknown): Map<string, unknown[]> {
+  const out = new Map<string, unknown[]>();
+  if (!Array.isArray(raw)) return out;
+  for (const e of raw.slice(0, FILE_SET_MAX_FILES)) {
+    // Repetidas: se prueban todas, para que el resultado no dependa del orden.
+    if (isObj(e) && isHash(e.sha256)) out.set(e.sha256, [...(out.get(e.sha256) ?? []), e.proof]);
+  }
   return out;
 }
 
@@ -213,39 +218,57 @@ export function checkFilesInSet(
     if (d === null) return { name, sha256: null, status: 'unreadable' };
     if (byDigest.has(d)) return { name, sha256: d, status: 'match', path: byDigest.get(d) };
     // La ficha es el «original» que pedían las versiones 1.0.0 y 1.1.0.
-    if (d === registeredHash || proofs.some((p) => verifyFileInSet(d, p.get(d), registeredHash))) return { name, sha256: d, status: 'match' };
+    if (d === registeredHash || proofs.some((p) => p.get(d)?.some((x) => verifyFileInSet(d, x, registeredHash)))) return { name, sha256: d, status: 'match' };
     return { name, sha256: d, status: list ? 'not_in_set' : 'undetermined' };
   });
   return { list: list ? 'match' : evidence.lists.length ? 'mismatch' : 'not_included', files };
 }
 
+/** Datos sin firma que hay que comprobar en la blockchain. */
+interface PresentedGroup {
+  uci: string;
+  fileHash: string;
+  sizeBytes: number;
+  validUntil: string | null;
+  txHash: string;
+  blockNumber: number | null;
+  blockTimestamp: number | null;
+  fileSet: { schema: string; count: number; root: string };
+}
+
 /**
  * Archivo con las pruebas de uno o varios archivos, sin paquete (registros con datos ocultos). La huella registrada y su tamaño
  * no se leen: se recalculan desde la ficha. Todo lo demás se comprueba en la blockchain.
+ *
+ * `unsupported`: es de una versión futura del formato. No se sabe leer, que no es lo mismo que no ser válido.
  */
-export function parseProofsFile(bytes: Uint8Array) {
-  if (bytes.byteLength > FILE_LIST_MAX_BYTES) return null;
+export function parseProofsFile(bytes: Uint8Array): { presented: PresentedGroup; proofs: unknown } | 'unsupported' | null {
+  if (bytes.byteLength > PROOFS_FILE_MAX_BYTES) return null;
   let v: unknown;
   try {
     v = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     return null;
   }
-  if (!isObj(v) || v.format !== FILE_SET_PROOFS_FORMAT || !isObj(v.file_set) || !isObj(v.blockchain)) return null;
+  if (!isObj(v) || typeof v.format !== 'string') return null;
+  if (v.format !== FILE_SET_PROOFS_FORMAT) return /^CertiChain-FileSetProofs-v\d+$/.test(v.format) ? 'unsupported' : null;
+  if (!isObj(v.file_set) || !isObj(v.blockchain)) return null;
   const { schema, count, root } = v.file_set;
+  if (typeof schema === 'string' && schema !== FILE_SET_SCHEMA) return 'unsupported';
   const tx = v.blockchain.transaction_hash;
   const uint = (x: unknown) => (Number.isSafeInteger(x) && (x as number) >= 0 ? (x as number) : null);
-  const validUntil = isObj(v.declared_validity) ? v.declared_validity.valid_until : null;
+  const until = isObj(v.declared_validity) ? v.declared_validity.valid_until : null;
   if (schema !== FILE_SET_SCHEMA || !isCount(count) || !isHash(root)) return null;
   if (typeof v.certificate_id !== 'string' || !/^CC-[0-9A-F]{16}$/.test(v.certificate_id)) return null;
   if (typeof tx !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(tx)) return null;
-  if (validUntil !== null && (typeof validUntil !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(validUntil) || Number.isNaN(Date.parse(`${validUntil}T00:00:00Z`)))) return null;
+  const isDate = typeof until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(until) && !Number.isNaN(Date.parse(`${until}T00:00:00Z`));
+  if (until !== null && !isDate) return null;
   return {
     presented: {
       uci: v.certificate_id,
       fileHash: fileSetHash(count, root),
       sizeBytes: utf8(fileSetCard(count, root)).length,
-      validUntil,
+      validUntil: isDate ? (until as string) : null,
       txHash: tx,
       blockNumber: uint(v.blockchain.block_number),
       blockTimestamp: uint(v.blockchain.block_timestamp),
