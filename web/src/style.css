@@ -72,7 +72,7 @@ aside dd{margin:2px 0 10px 18px;color:var(--muted)}
 .seal .core{fill:var(--tone)}
 .seal path{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;display:none}
 .verdict[data-tone=ok] .i-ok,.verdict[data-tone=bad] .i-bad,.verdict[data-tone=warn] .i-warn{display:inline}
-.vhead h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.01em;color:var(--tone-ink)}
+.vhead h2{margin:0;text-wrap:balance;font-size:24px;line-height:1.2;letter-spacing:-.01em;color:var(--tone-ink)}
 .vhead p{margin:6px 0 0;color:var(--muted)}
 .kv{width:100%;border-collapse:collapse;margin:20px 0 4px;font-size:15px}
 .kv td{padding:9px 0;border-top:1px solid var(--line);vertical-align:top}
@@ -83,10 +83,16 @@ aside dd{margin:2px 0 10px 18px;color:var(--muted)}
 .todo b{display:block;margin-bottom:4px}
 .checks{margin-top:16px}
 .checks summary{font-weight:600}
-#checks{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
-#checks li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
-#checks .s{font-weight:600;white-space:nowrap}
-#checks .pass{color:var(--ok)}#checks .fail{color:var(--bad)}#checks .pending,#checks .unavailable{color:var(--warn)}#checks .skipped{color:var(--soft)}
+.rows{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+.rows li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.rows .s{font-weight:600;white-space:nowrap}
+.rows .pass,.rows .match{color:var(--ok)}.rows .fail,.rows .not_in_set{color:var(--bad)}.rows .pending,.rows .unavailable,.rows .undetermined,.rows .unreadable{color:var(--warn)}.rows .skipped{color:var(--soft)}
+.extra{margin-top:18px}
+.extra h3,#files-box h3{font-size:16px;margin:0 0 4px}
+#files-box{margin-top:18px}
+#files{max-height:340px;overflow:auto}
+#files .n{min-width:0;overflow-wrap:anywhere}
+#files small{display:block;color:var(--soft)}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:13px;padding:22px 0 40px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:6px 18px}

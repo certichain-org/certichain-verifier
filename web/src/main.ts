@@ -4,7 +4,21 @@
  * `textContent` (nunca innerHTML).
  */
 
-import { DEFAULT_POLYGON_RPCS, DEFAULT_ZIP_LIMITS, verify, type ExpectedIdentity, type VerifyResult, type VerifyState } from '../../core/src/index.ts';
+import {
+  DEFAULT_POLYGON_RPCS,
+  DEFAULT_ZIP_LIMITS,
+  FILE_LIST_MAX_BYTES,
+  FILE_SET_SCHEMA,
+  fileSetHash,
+  hashOfFileSet,
+  listFromPackage,
+  readEvidenceZip,
+  verify,
+  type ExpectedIdentity,
+  type FileSetResult,
+  type VerifyResult,
+  type VerifyState,
+} from '../../core/src/index.ts';
 import { LANGS, MESSAGES, pickLang, type Lang, type Messages } from './i18n.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -20,6 +34,9 @@ const INTL: Record<Lang, string> = { es: 'es', en: 'en-US', de: 'de-DE', fr: 'fr
 
 let lang: Lang = pickLang(navigator.language);
 let last: VerifyResult | null = null;
+/** Lo que dice el paquete elegido, solo para preparar el formulario: el resultado lo decide siempre `verify`. */
+let group: { count: number; hasList: boolean } | null = null;
+let inspecting: Promise<void> = Promise.resolve();
 const m = (): Messages => MESSAGES[lang];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
 
@@ -40,15 +57,64 @@ function formatBytes(n: number): string {
   return `${new Intl.NumberFormat(INTL[lang], { maximumFractionDigits: i ? 1 : 0 }).format(v)} ${units[i]}`;
 }
 
+type DropId = 'zip' | 'list' | 'file';
+const count = (n: number) => new Intl.NumberFormat(INTL[lang]).format(n);
+
 /** Pinta el estado de una zona de archivo (vacía / elegida). */
-function paintDrop(id: 'zip' | 'file'): void {
+function paintDrop(id: DropId): void {
   const zone = document.querySelector<HTMLElement>(`[data-drop="${id}"]`)!;
-  const f = $<HTMLInputElement>(id).files?.[0];
-  const step = id === 'zip' ? m().step1 : m().step2;
+  const many = id === 'file' && group !== null;
+  const all = [...($<HTMLInputElement>(id).files ?? [])];
+  const files = id === 'file' ? all : all.slice(0, 1); // del paquete y de la lista solo se usa uno
+  const f = files[0];
+  const step = id === 'zip' ? m().step1 : id === 'list' ? m().group.list : many ? m().group.step2 : m().step2;
   zone.classList.toggle('filled', !!f);
-  zone.querySelector('.name')!.textContent = f ? f.name : step.drop;
-  zone.querySelector('.sub')!.textContent = f ? `${formatBytes(f.size)} · ${m().ready}` : step.or;
-  zone.querySelector('[data-role="choose"]')!.textContent = f ? m().change : m().choose;
+  zone.querySelector('.name')!.textContent = !f ? step.drop : files.length > 1 ? fill(m().group.selected, { n: count(files.length) }) : f.name;
+  zone.querySelector('.sub')!.textContent = f ? `${formatBytes(files.reduce((n, x) => n + x.size, 0))} · ${m().ready}` : step.or;
+  zone.querySelector('[data-role="choose"]')!.textContent = f ? m().change : many ? m().group.choose : m().choose;
+}
+
+/** Un registro de un archivo se ve igual que siempre; el de un grupo acepta varios y pide la lista solo si falta. */
+function paintForm(): void {
+  const step = group ? m().group.step2 : m().step2;
+  $('step2-title').textContent = step.title;
+  $('step2-help').textContent = fill(step.help, { n: count(group?.count ?? 0) });
+  $<HTMLInputElement>('file').multiple = group !== null;
+  $('list-box').hidden = !group || group.hasList;
+  for (const id of ['zip', 'list', 'file'] as const) paintDrop(id);
+}
+
+/** Archivo de pruebas (JSON) y no un ZIP. Un editor puede haberle agregado un BOM o espacios. */
+const isJson = (b: Uint8Array) => /^\s*\{/.test(new TextDecoder().decode(b.subarray(0, 64)));
+
+async function inspectPackage(): Promise<void> {
+  const f = $<HTMLInputElement>('zip').files?.[0];
+  let found: typeof group = null;
+  try {
+    if (f && f.size <= DEFAULT_ZIP_LIMITS.maxZipBytes) {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const read = (b: Uint8Array | undefined) => (b ? JSON.parse(new TextDecoder().decode(b)) : null);
+      const zip = isJson(bytes) ? null : readEvidenceZip(bytes);
+      const set = (zip ? read(zip['manifest.json']) : read(bytes))?.file_set;
+      // Un esquema más nuevo se trata como un registro corriente: `verify` dirá que hace falta otra versión.
+      if (set?.schema === FILE_SET_SCHEMA) {
+        found = { count: Number.isInteger(set.count) ? set.count : 0, hasList: false };
+        // Una lista que no reproduce la huella no sirve: se sigue ofreciendo aportar otra.
+        const list = zip && listFromPackage(read(zip['verification-proof.json'])?.file_set_list);
+        found.hasList = !!list && hashOfFileSet(list.key, list.files.map((x) => x.sha256)) === fileSetHash(set.count, set.root);
+      }
+    }
+  } catch {
+    // Paquete o lista dañados: lo dirá `verify`. Si ya se sabía que es un grupo, se conserva.
+  }
+  if (f !== $<HTMLInputElement>('zip').files?.[0]) return; // ya se eligió otro
+  group = found;
+  if (!group) {
+    $<HTMLInputElement>('list').value = '';
+    // Varios archivos elegidos para un grupo no sirven para un registro de un archivo.
+    if (($<HTMLInputElement>('file').files?.length ?? 0) > 1) $<HTMLInputElement>('file').value = '';
+  }
+  paintForm();
 }
 
 function applyLang(next: Lang): void {
@@ -57,8 +123,7 @@ function applyLang(next: Lang): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = lookup(el.dataset.t!);
   $<HTMLTextAreaElement>('identity').placeholder = m().advanced.identityPlaceholder;
   $<HTMLSelectElement>('lang').value = lang;
-  paintDrop('zip');
-  paintDrop('file');
+  paintForm();
   if (last) render(last);
 }
 
@@ -83,24 +148,75 @@ const text = (tag: string, s: string) => {
 };
 const short = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
+/** Título y explicación de un grupo; null = valen los generales (registro no creíble, red caída…). */
+function groupState(r: VerifyResult, g: FileSetResult) {
+  if (!g.reliable) return null;
+  const s = m().group.states;
+  if (!g.supported) return s.unsupported;
+  const has = (x: string) => g.files.some((f) => f.status === x);
+  switch (r.state) {
+    case 'VALID_MATCH':
+      // Un archivo de pruebas no lleva firma: no se puede decir que sea auténtica.
+      return r.checks.some((c) => c.id === 'manifest_signature' && c.status === 'pass') ? s.valid : { ...s.valid, explain: m().group.validUnsigned };
+    case 'MISMATCH':
+      return has('match') ? s.mismatch : { ...s.mismatch, title: m().group.noneTitle };
+    case 'MATCH_CHAIN_NOT_REFRESHED':
+      return s.offline;
+    case 'UNVERIFIED':
+      return !g.files.length ? s.noFiles : has('undetermined') ? s.listNeeded : has('unreadable') ? s.unreadable : null;
+    default:
+      return null;
+  }
+}
+
+function renderFiles(g: FileSetResult | undefined): void {
+  const show = !!g?.reliable && g.files.length > 0;
+  $('files-box').hidden = !show;
+  if (!show) return $('files').replaceChildren();
+  // Primero lo que necesita atención.
+  const order = ['not_in_set', 'unreadable', 'undetermined', 'match'];
+  $('files').replaceChildren(
+    ...[...g.files]
+      .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))
+      .map((f) => {
+        const li = document.createElement('li');
+        const name = text('span', f.name ?? f.sha256 ?? m().unnamed);
+        name.className = 'n';
+        if (f.path && f.path !== f.name) name.append(text('small', fill(m().group.inList, { path: f.path })));
+        const s = text('span', m().group.file[f.status]);
+        s.className = `s ${f.status}`;
+        li.append(name, s);
+        return li;
+      }),
+  );
+}
+
 function render(r: VerifyResult): void {
   last = r;
-  const t = m().states[r.state];
+  const g = r.fileSet;
+  const why = (id: string) => r.checks.find((c) => c.id === id)?.reason;
+  const special = why('package') === 'unsupported_file_set' ? m().group.states.unsupported : why('file_hash') === 'one_file_expected' ? m().group.oneFile : null;
+  const t = (g ? groupState(r, g) : r.state === 'UNVERIFIED' ? special : null) ?? m().states[r.state];
+  const totals = { ok: count(g?.files.filter((f) => f.status === 'match').length ?? 0), n: count((g?.files.length || g?.count) ?? 0) };
   const L = m().labels;
-  $('state').textContent = t.title;
-  $('explain').textContent = t.explain;
+  $('state').textContent = fill(t.title, totals);
+  $('explain').textContent = fill(t.explain, totals);
   $('todo').textContent = t.todo;
 
   const facts = $<HTMLTableElement>('facts');
   const rows: HTMLTableRowElement[] = [];
   const cert = r.certificate;
-  if (cert?.manifest) rows.push(row(L.file, cert.manifest.file.name ?? m().unnamed));
+  if (g) {
+    const size = g.totalBytes ? [text('small', fill(m().group.size, { size: formatBytes(g.totalBytes) }))] : [];
+    if (g.count) rows.push(row(m().group.content, [text('span', fill(m().group.title, { n: count(g.count) })), ...size]));
+  } else if (cert?.manifest) rows.push(row(L.file, cert.manifest.file.name ?? m().unnamed));
   if (cert?.uci) rows.push(row(L.uci, [text('b', cert.uci)]));
   if (r.facts.blockTimestamp) {
     const when = `${new Intl.DateTimeFormat(INTL[lang], { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(r.facts.blockTimestamp * 1000))} UTC`;
-    rows.push(row(L.registered, [text('span', when), text('small', L.registeredNote)]));
+    rows.push(row(L.registered, [text('span', when), text('small', g ? m().group.registeredNote : L.registeredNote)]));
   }
-  if (cert?.fileHash) rows.push(row(L.hash, cert.fileHash, true));
+  if (cert?.fileHash) rows.push(row(g ? m().group.hash : L.hash, cert.fileHash, true));
+  if (g?.reliable && g.supported) rows.push(row(m().group.listLabel, m().group.listStatus[g.list]));
   if (r.state === 'MISMATCH' && r.computedFileHash) rows.push(row(L.yourHash, r.computedFileHash, true));
   if (r.facts.chainId) {
     const net = r.facts.chainId === 137 ? 'Polygon PoS' : `Chain ${r.facts.chainId}`;
@@ -132,13 +248,14 @@ function render(r: VerifyResult): void {
   }
   facts.replaceChildren(...rows);
   facts.hidden = rows.length === 0;
+  renderFiles(g);
   $('validity').textContent = '';
 
   $('checks-summary').textContent = fill(m().checksSummary, { n: r.checks.length });
   $('checks').replaceChildren(
     ...r.checks.map((c) => {
       const li = document.createElement('li');
-      const name = text('span', m().checks[c.id] ?? c.id);
+      const name = text('span', g && c.id === 'file_hash' ? m().group.check : m().checks[c.id] ?? c.id);
       const s = text('span', c.reason ? `${m().status[c.status]} (${c.reason})` : m().status[c.status]);
       s.className = `s ${c.status}`;
       li.append(name, s);
@@ -166,9 +283,22 @@ function render(r: VerifyResult): void {
 async function onSubmit(e?: Event): Promise<void> {
   e?.preventDefault();
   const btn = $<HTMLButtonElement>('verify');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    // Si mientras se lee un paquete se elige otro, se espera también al nuevo.
+    for (let seen; seen !== inspecting; ) await (seen = inspecting);
+    await run();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function run(): Promise<void> {
   const progress = $('progress');
   const zip = $<HTMLInputElement>('zip').files?.[0];
-  const file = $<HTMLInputElement>('file').files?.[0];
+  const list = group && !group.hasList ? $<HTMLInputElement>('list').files?.[0] : undefined;
+  const files = [...($<HTMLInputElement>('file').files ?? [])];
   const rpcUrls = $<HTMLTextAreaElement>('rpc').value.split(/\s+/).filter(Boolean);
   const idText = $<HTMLTextAreaElement>('identity').value.trim();
   let expected: ExpectedIdentity | undefined;
@@ -182,11 +312,17 @@ async function onSubmit(e?: Event): Promise<void> {
     progress.textContent = m().errors.tooLarge;
     return;
   }
-  btn.disabled = true;
   progress.textContent = m().verifying;
   try {
+    const pkg = zip ? new Uint8Array(await zip.arrayBuffer()) : undefined;
     const result = await verify(
-      { zip: zip ? new Uint8Array(await zip.arrayBuffer()) : undefined, file, expected },
+      {
+        ...(pkg && isJson(pkg) ? { proofsFile: pkg } : { zip: pkg }),
+        // Un byte de más basta para que el núcleo la rechace: no se lee entero un archivo enorme elegido por error.
+        fileList: list && new Uint8Array(await list.slice(0, FILE_LIST_MAX_BYTES + 1).arrayBuffer()),
+        files: files.map((f) => ({ name: f.name, data: f })),
+        expected,
+      },
       {
         rpcUrls: rpcUrls.length ? rpcUrls : DEFAULT_POLYGON_RPCS,
         onProgress: (done, total) => {
@@ -198,17 +334,14 @@ async function onSubmit(e?: Event): Promise<void> {
     render(result);
   } catch (err) {
     progress.textContent = fill(m().errors.failed, { error: (err as Error)?.message ?? String(err) });
-  } finally {
-    btn.disabled = false;
   }
 }
 
 function reset(): void {
   last = null;
-  for (const id of ['zip', 'file'] as const) {
-    $<HTMLInputElement>(id).value = '';
-    paintDrop(id);
-  }
+  for (const id of ['zip', 'list', 'file'] as const) $<HTMLInputElement>(id).value = '';
+  group = null;
+  paintForm();
   $('result').hidden = true;
   delete $('result').dataset.state;
   $('form').hidden = false;
@@ -228,10 +361,14 @@ sel.replaceChildren(
 sel.addEventListener('change', () => applyLang(pickLang(sel.value)));
 
 // Zonas de archivo: el input real hace todo (teclado, lector de pantalla); arrastrar solo amplía el área.
-for (const id of ['zip', 'file'] as const) {
+for (const id of ['zip', 'list', 'file'] as const) {
   const input = $<HTMLInputElement>(id);
   const zone = document.querySelector<HTMLElement>(`[data-drop="${id}"]`)!;
-  input.addEventListener('change', () => paintDrop(id));
+  const onChange = () => {
+    paintDrop(id);
+    if (id === 'zip') inspecting = inspectPackage();
+  };
+  input.addEventListener('change', onChange);
   zone.addEventListener('dragover', (e) => {
     e.preventDefault();
     zone.classList.add('over');
@@ -242,7 +379,7 @@ for (const id of ['zip', 'file'] as const) {
     zone.classList.remove('over');
     if (e.dataTransfer?.files?.length) {
       input.files = e.dataTransfer.files;
-      paintDrop(id);
+      onChange();
     }
   });
 }

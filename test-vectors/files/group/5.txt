@@ -1,0 +1,1 @@
+CertiChain verifier test vector: group file 5.

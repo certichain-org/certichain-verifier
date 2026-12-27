@@ -3,7 +3,7 @@
  */
 
 export { verify, decideState, evaluateValidity } from './verify.ts';
-export type { VerifyInput, VerifyOptions, VerifyResult, VerifyState, PresentedCertificate, Validity } from './verify.ts';
+export type { VerifyInput, VerifyOptions, VerifyResult, VerifyState, PresentedCertificate, FileInput, Validity } from './verify.ts';
 export { buildReport, VERIFIER_NAME, VERIFIER_VERSION } from './report.ts';
 export { checkOnchain } from './chain.ts';
 export type { OnchainClaim, OnchainFacts, OnchainResult } from './chain.ts';
@@ -24,4 +24,18 @@ export { EVENT_SIGNATURE, TOPIC0, ISSUER_TYPE } from './event.ts';
 export { CHECK_ORDER } from './types.ts';
 export { checkEmailSeal, emailCommitment, EMAIL_SEAL_SCHEME } from './email-seal.ts';
 export type { EmailOpening, EmailSealResult } from './email-seal.ts';
+export {
+  FILE_SET_SCHEMA,
+  FILE_LIST_FORMAT,
+  FILE_LIST_MAX_BYTES,
+  FILE_SET_PROOFS_FORMAT,
+  FILE_SET_MAX_FILES,
+  fileSetCard,
+  fileSetHash,
+  hashOfFileSet,
+  listFromPackage,
+  parseFileList,
+  verifyFileInSet,
+} from './file-set.ts';
+export type { FileInSet, FileInSetStatus, FileList, FileSetProof, FileSetResult } from './file-set.ts';
 export type { Check, CheckId, CheckStatus } from './types.ts';

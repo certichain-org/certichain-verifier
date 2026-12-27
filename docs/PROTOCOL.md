@@ -115,7 +115,8 @@ an expansion ratio above 200:1 per entry, or an entry whose size differs from th
   "registration": { "status": "finalized", "registered_at" },
   "verification_url": "https://certichain.org/verify/CC-…",
   "declared_validity": { "valid_until": "YYYY-MM-DD" },     // optional
-  "account_email": { "scheme", "commitment", "email_verified_at" }   // optional (§6.2)
+  "account_email": { "scheme", "commitment", "email_verified_at" },  // optional (§6.2)
+  "file_set": { "schema", "count", "root", "total_bytes" }           // optional (§6.3)
 }
 ```
 
@@ -164,6 +165,82 @@ The email seal **never changes the result state** (like the declared validity). 
 email account at registration time; it does **not** verify a person's civil identity. Fixed vector:
 `test-vectors/email-seal.json`.
 
+### 6.3 Groups of files (optional)
+
+One registration can cover a **group of up to 750 files** with a single fingerprint. What is registered is the
+SHA-256 of the *group card*, a short canonical JSON text with the number of files and the root of a hash tree:
+
+```
+secret_i = HMAC-SHA-256(key, UTF-8("CertiChain-FileSet-Leaf-v1") || 0x00 || i as 4 bytes big-endian)     // i starts at 0
+leaf_i   = SHA-256(0x00 || secret_i || SHA-256(file i))
+node     = SHA-256(0x01 || left || right)        // tree shape of RFC 6962: a node without a pair moves up unchanged
+card     = {"count":<n>,"root":"<64 lowercase hex>","schema":"CertiChain-FileSet-v1"}
+integrity.hash = SHA-256(UTF-8(card))            file.size_bytes = length of card in bytes
+```
+
+`key`, `secret_i`, `SHA-256(file i)` and every node enter these hashes as their raw 32 bytes, never as hex text.
+`key` is 32 random bytes, different for every group. The secret of each leaf prevents whoever receives the proof of one
+file from testing whether another file they own is in the group.
+
+The signed manifest carries `file_set: { schema, count, root, total_bytes }`. The card rebuilt from `count` and `root` must
+give `integrity.hash`; otherwise the manifest is invalid. `total_bytes` is declared by the registrant. A manifest with an
+unknown `schema` is **not** invalid: the verifier reports that it cannot read the group (`UNVERIFIED`). The limit of 750 files is
+part of `CertiChain-FileSet-v1`: a larger limit needs a new schema.
+
+**Evidence that a file is in the group.** None of these is signed. They count only because they reproduce the registered
+fingerprint, and a verifier must discard them if they do not:
+
+1. `file_set_list` in `verification-proof.json` (complete package only): `{ key, name, files: [{ path, size, sha256 }] }`, in order.
+2. The **File list**, a UTF-8 text file:
+
+   ```
+   CertiChain-FileList-v1
+   # any free text, in any language
+   key: <64 hex>
+   files: <n>
+   1<TAB><sha256><TAB><size in bytes><TAB><path>
+   …
+   ```
+
+   Files are numbered from 1, consecutively. Every line that is not `key:`, `files:` or a numbered file is free text and is
+   ignored. Readers should accept a BOM, UTF-16, any line ending, spaces instead of tabs, and hex in either case. The whole list is
+   rejected if the first line is missing, `key:` or `files:` is missing or repeated, the numbering has a gap, or the total differs.
+   A reader may refuse files larger than 2 MiB.
+3. `file_set_proofs` in `verification-proof.json`: `[{ sha256, proof }]`, where
+   `proof = { schema, index, count, secret, path }` and `path` goes from leaf to root. Verify it with the inclusion algorithm
+   of RFC 9162 §2.1.3.2: the side of each hash follows from `index` and `count`, never from the presenter. Then rebuild the card with
+   `count` and the resulting root. Unknown keys are ignored. If a `sha256` appears more than once, one valid proof is enough.
+4. A **proofs file** (JSON) that replaces the package when the holder hid their details:
+
+   ```
+   { "format": "CertiChain-FileSetProofs-v1", "certificate_id",
+     "file_set": { "schema", "count", "root" },
+     "declared_validity": { "valid_until" },                              // only if declared
+     "blockchain": { "transaction_hash", "block_number", "block_timestamp" },
+     "file_set_proofs": [ … ] }
+   ```
+
+   The registered fingerprint and its size are recomputed from the card. It has no signature, so the blockchain must confirm it, on
+   the chain and contract the verifier expects (§3). `blockchain` may also carry `chain_id` and `contract_address`; they are
+   informative. A later version of `format`, or an unknown `schema`, is not invalid: the verifier cannot read it (`UNVERIFIED`).
+
+**Result of each file:**
+
+| Result | Meaning |
+|---|---|
+| `match` | Proven to be in the group (or it is the group card itself). |
+| `not_in_set` | A list that reproduces the registered fingerprint is available, and the file is not in it. |
+| `undetermined` | No valid list or proof: it cannot be known. **A verifier must never report this as a mismatch.** |
+| `unreadable` | The file could not be read. |
+
+Result state (§7): any `not_in_set` → `MISMATCH`; otherwise any `undetermined` or `unreadable` → `UNVERIFIED`; all `match` → as for a
+single file. If neither the manifest signature nor the blockchain event was verified, those two states
+become `BLOCKCHAIN_UNAVAILABLE` (the second one only if the network could not be reached), and the result of each file must not be presented as proven.
+
+The fingerprints prove the **content** of each file. Names, folders and sizes are informative: changing them in a list goes
+unnoticed. The registration does not show that the group is complete. Verifiers 1.0.0 and 1.1.0 accept the package of a group
+but only recognize the group card as the original. Fixed vector: `test-vectors/file-set.json`.
+
 ## 7. Verification algorithm
 
 1. Read the package safely (§6).
@@ -173,7 +250,8 @@ email account at registration time; it does **not** verify a person's civil iden
    it describes: `blockchain.block_timestamp` (checked against the real block in step 6) must be
    ≤ `signed_at`. A retired key therefore cannot sign evidence anchored after its retirement, while
    evidence anchored under an old key and signed after a rotation with the new key stays valid.
-4. Compute the SHA-256 of the original file locally and compare with `integrity.hash`.
+4. Compute the SHA-256 of the original file locally and compare with `integrity.hash`. For a group of files, apply §6.3 to
+   each file.
 5. Recompute `metadataHash` (§5) from the manifest.
 6. Query an RPC endpoint of your choice: `eth_chainId` must be the expected chain; the receipt must
    exist with `status = 1`, be in the declared block (number, hash and timestamp); exactly one log

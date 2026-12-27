@@ -4,7 +4,7 @@
 
 export type CheckId =
   | 'package' // lectura segura del Paquete de Evidencia
-  | 'file_hash' // SHA-256 del archivo original = huella registrada
+  | 'file_hash' // SHA-256 del archivo original = huella registrada (en un grupo, §6.3: todos los archivos están en él)
   | 'manifest' // estructura, protocolo y versión del manifiesto
   | 'manifest_signature' // firma Ed25519 con la clave histórica correcta
   | 'chain_id' // red esperada (Polygon PoS, 137)
