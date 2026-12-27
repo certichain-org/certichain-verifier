@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.zip binary
 *.pdf binary
+# Los bytes exactos forman parte del vector (la Lista de archivos lleva CRLF).
+test-vectors/lists/* -text

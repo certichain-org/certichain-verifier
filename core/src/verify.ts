@@ -16,10 +16,23 @@
  *   4. Todo en `pass` (finalidad `pass` o `pending`) → VALID_MATCH.
  * La vigencia declarada (D15) es una dimensión aparte: nunca cambia el estado.
  * El sello del email del titular (§6.2) también es una dimensión aparte: nunca cambia el estado.
+ *
+ * Grupos de archivos (§6.3): se admiten varios archivos. `file_hash` pasa si TODOS están en el grupo; falla si alguno no está; y
+ * queda omitido (→ UNVERIFIED) si de alguno no se puede saber.
  */
 
 import { checkOnchain, type OnchainClaim, type OnchainFacts } from './chain.ts';
 import { checkEmailSeal, type EmailSealResult } from './email-seal.ts';
+import {
+  checkCard,
+  checkFilesInSet,
+  listFromPackage,
+  parseFileList,
+  parseProofsFile,
+  type FileList,
+  type FileSetClaim,
+  type FileSetResult,
+} from './file-set.ts';
 import { DEFAULT_IDENTITY, DEFAULT_POLYGON_RPCS, type ExpectedIdentity } from './identity.ts';
 import { computeMetadataHash, ManifestError, onchainMetadataHash, parseManifest, type Manifest } from './manifest.ts';
 import { buildReport } from './report.ts';
@@ -39,10 +52,22 @@ export interface PresentedCertificate {
   txHash: string;
   blockNumber?: number | null;
   blockTimestamp?: number | null;
+  /** Solo si el registro es de un grupo (§6.3). */
+  fileSet?: { schema: string; count: number; root: string } | null;
 }
 
+export type FileInput = Blob | Uint8Array | { sha256: string };
+
 export interface VerifyInput {
-  file?: Blob | Uint8Array | { sha256: string };
+  file?: FileInput;
+  /** Uno o varios archivos. Más de uno solo tiene sentido si el registro es de un grupo (§6.3). */
+  files?: readonly { name?: string | null; data: FileInput }[];
+  /** Lista de archivos del grupo (TXT, §6.3), cuando el paquete no la trae. */
+  fileList?: Uint8Array;
+  /** Archivo con las pruebas de uno o varios archivos (JSON, §6.3), en lugar del paquete. */
+  proofsFile?: Uint8Array;
+  /** Pruebas sueltas `[{ sha256, proof }]` obtenidas por otra vía. No se confía en ellas: se comprueban. */
+  fileSetProofs?: unknown;
   zip?: Uint8Array;
   manifest?: { canonicalJson: string; signature: SignatureFile };
   presented?: PresentedCertificate;
@@ -76,6 +101,8 @@ export interface VerifyResult {
   validity?: Validity;
   /** Sello del email del titular (§6.2), solo si el manifiesto lo trae. Nunca cambia `state`. */
   emailSeal?: EmailSealResult;
+  /** Solo si el registro es de un grupo de archivos (§6.3): el resultado de cada archivo. */
+  fileSet?: FileSetResult;
   /** Datos del certificado verificado (para mostrar), solo si se conocen. */
   certificate?: { uci: string; fileHash: string; sizeBytes: number; manifest: Manifest | null };
   computedFileHash?: string;
@@ -102,6 +129,9 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
   let manifestBytes: Uint8Array | null = null;
   let sigFile: SignatureFile | null = null;
   let emailOpening: unknown = undefined;
+  let presented = input.presented;
+  const lists: (FileList | null)[] = input.fileList ? [parseFileList(input.fileList)] : [];
+  const proofs: unknown[] = [input.fileSetProofs];
   if (input.zip) {
     try {
       const files = readEvidenceZip(input.zip);
@@ -111,10 +141,14 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
         manifestBytes = files['manifest.json'];
         sigFile = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(files['signatures/manifest.sig'])) as SignatureFile;
         set('package', 'pass');
-        // §6.2: la apertura del sello del email (opcional, NO firmada). Un archivo ilegible solo la descarta.
+        // §6.2 y §6.3: la apertura del sello del email y la lista o las pruebas de un grupo (opcionales, NO firmadas). Un archivo
+        // ilegible solo las descarta.
         try {
           const vp = files['verification-proof.json'];
-          if (vp) emailOpening = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(vp))?.account_email_opening;
+          const proof = vp ? JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(vp)) : null;
+          emailOpening = proof?.account_email_opening;
+          if (proof?.file_set_list !== undefined) lists.push(listFromPackage(proof.file_set_list));
+          proofs.push(proof?.file_set_proofs);
         } catch {
           emailOpening = undefined;
         }
@@ -122,6 +156,11 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
     } catch (e) {
       set('package', 'fail', e instanceof ZipError ? e.code : 'corrupt');
     }
+  } else if (input.proofsFile) {
+    const p = parseProofsFile(input.proofsFile);
+    set('package', p ? 'pass' : 'fail', p ? undefined : 'malformed_proofs_file');
+    presented = p?.presented;
+    proofs.push(p?.proofs);
   } else {
     set('package', 'skipped');
     if (input.manifest) {
@@ -167,8 +206,8 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
       chainId: manifest.blockchain.chain_id,
       contract: manifest.blockchain.contract_address,
     };
-  } else if (input.presented && checks.get('package')?.status !== 'fail') {
-    const p = input.presented;
+  } else if (presented && checks.get('package')?.status !== 'fail') {
+    const p = presented;
     validUntil = p.validUntil;
     sizeBytes = p.sizeBytes;
     claim = {
@@ -185,8 +224,33 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
 
   // 5–6. Huella del archivo, calculada localmente.
   let computed: string | undefined;
-  if (input.file) {
-    computed = isHashObj(input.file) ? input.file.sha256.toLowerCase() : await sha256Stream(input.file, { onProgress: opts.onProgress });
+  const files = [...(input.file ? [{ data: input.file }] : []), ...(input.files ?? [])] as { name?: string | null; data: FileInput }[];
+  const group = manifest ? manifest.file_set : claim ? presented?.fileSet : null;
+  let fileSet: FileSetResult | undefined;
+  if (claim && group) {
+    const card = checkCard(group as FileSetClaim, claim.fileHash);
+    const digests = await hashAll(files, opts.onProgress);
+    const r = checkFilesInSet(digests, { lists, proofs }, claim.fileHash);
+    const known = card === 'ok';
+    fileSet = {
+      supported: known,
+      count: known ? (group.count as number) : null,
+      root: known ? (group.root as string) : null,
+      totalBytes: Number.isSafeInteger((group as FileSetClaim).total_bytes) ? ((group as FileSetClaim).total_bytes as number) : null,
+      ...r,
+      reliable: false, // se decide al final, con todas las comprobaciones
+    };
+    const has = (s: string) => r.files.some((f) => f.status === s);
+    if (has('not_in_set')) set('file_hash', 'fail', 'not_in_file_set');
+    else if (!files.length) set('file_hash', 'skipped');
+    else if (has('undetermined')) set('file_hash', 'skipped', known ? 'file_list_needed' : 'unsupported_file_set');
+    else if (has('unreadable')) set('file_hash', 'skipped', 'unreadable_file');
+    else set('file_hash', 'pass');
+  } else if (files.length > 1) {
+    set('file_hash', 'skipped', 'one_file_expected');
+  } else if (files.length) {
+    const only = files[0]!.data;
+    computed = isHashObj(only) ? only.sha256.toLowerCase() : await sha256Stream(only, { onProgress: opts.onProgress });
     if (claim) set('file_hash', computed === claim.fileHash ? 'pass' : 'fail', computed === claim.fileHash ? undefined : 'hash_mismatch');
     else set('file_hash', 'skipped');
   } else {
@@ -205,7 +269,14 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
   }
 
   const list = CHECK_ORDER.map((id) => checks.get(id)!);
-  const state = decideState(list, Boolean(claim));
+  let state = decideState(list, Boolean(claim));
+  if (fileSet) {
+    const st = (id: CheckId) => checks.get(id)?.status;
+    const backed = st('manifest_signature') === 'pass' || st('event') === 'pass';
+    fileSet.reliable = backed && list.every((c) => c.status !== 'fail' || c.id === 'file_hash');
+    // Sin firma ni blockchain nada respalda el registro: decir «es auténtico, pero este archivo no está» sería falso.
+    if (state === 'MISMATCH' && !backed) state = 'BLOCKCHAIN_UNAVAILABLE';
+  }
   const validity = evaluateValidity(validUntil, now);
   // El sello solo es creíble con el manifiesto válido, de ESTE certificado y con la firma verificada.
   const sealTrusted = checks.get('manifest')?.status === 'pass' && checks.get('manifest_signature')?.status === 'pass';
@@ -215,6 +286,7 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
     checks: list,
     ...(validity ? { validity } : {}),
     ...(emailSeal ? { emailSeal } : {}),
+    ...(fileSet ? { fileSet } : {}),
     ...(claim ? { certificate: { uci: claim.uci, fileHash: claim.fileHash, sizeBytes, manifest } } : {}),
     ...(computed ? { computedFileHash: computed } : {}),
     facts,
@@ -228,6 +300,25 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
     now,
   });
   return result;
+}
+
+/** Huella de cada archivo. Uno ilegible (solo en la nube, una carpeta) no detiene a los demás. */
+async function hashAll(files: readonly { name?: string | null; data: FileInput }[], onProgress?: VerifyOptions['onProgress']) {
+  const sizeOf = (d: FileInput) => (isHashObj(d) ? 0 : d instanceof Uint8Array ? d.byteLength : d.size);
+  const total = files.reduce((n, f) => n + sizeOf(f.data), 0);
+  const out: { name: string | null; sha256: string | null }[] = [];
+  let before = 0;
+  for (const { name, data } of files) {
+    let digest: string | null;
+    try {
+      digest = isHashObj(data) ? data.sha256.toLowerCase() : await sha256Stream(data, { onProgress: (done) => onProgress?.(before + done, total) });
+    } catch {
+      digest = null;
+    }
+    before += sizeOf(data);
+    out.push({ name: name ?? null, sha256: digest });
+  }
+  return out;
 }
 
 const REQUIRED_PASS: CheckId[] = ['chain_id', 'contract', 'network', 'receipt', 'event', 'onchain_file_hash', 'metadata_hash', 'issuer', 'revocation'];

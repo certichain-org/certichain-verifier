@@ -137,5 +137,183 @@
     "email_seal": {
       "status": "mismatch"
     }
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, complete package, several files",
+    "zip": "packages/group-complete.zip",
+    "files": [
+      "files/group/1.txt",
+      "files/group/3.txt",
+      "files/group/5.txt"
+    ],
+    "state": "VALID_MATCH",
+    "file_list": "match",
+    "files_in_set": [
+      "match",
+      "match",
+      "match"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, one file is not in it",
+    "zip": "packages/group-complete.zip",
+    "files": [
+      "files/group/1.txt",
+      "files/other.txt"
+    ],
+    "state": "MISMATCH",
+    "file_list": "match",
+    "files_in_set": [
+      "match",
+      "not_in_set"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, package to share: a genuine file cannot be decided",
+    "zip": "packages/group-share.zip",
+    "files": [
+      "files/group/1.txt"
+    ],
+    "state": "UNVERIFIED",
+    "file_list": "not_included",
+    "files_in_set": [
+      "undetermined"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, package to share plus the File list",
+    "zip": "packages/group-share.zip",
+    "list": "lists/group.txt",
+    "files": [
+      "files/group/1.txt",
+      "files/group/4.txt"
+    ],
+    "state": "VALID_MATCH",
+    "file_list": "match",
+    "files_in_set": [
+      "match",
+      "match"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, File list in another order",
+    "zip": "packages/group-share.zip",
+    "list": "lists/group-reordered.txt",
+    "files": [
+      "files/group/1.txt"
+    ],
+    "state": "UNVERIFIED",
+    "file_list": "mismatch",
+    "files_in_set": [
+      "undetermined"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, list altered in the package",
+    "zip": "packages/group-list-tampered.zip",
+    "files": [
+      "files/group/1.txt",
+      "files/other.txt"
+    ],
+    "state": "UNVERIFIED",
+    "file_list": "mismatch",
+    "files_in_set": [
+      "undetermined",
+      "undetermined"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, package with the proofs of two files",
+    "zip": "packages/group-share-with-proofs.zip",
+    "files": [
+      "files/group/1.txt",
+      "files/group/5.txt"
+    ],
+    "state": "VALID_MATCH",
+    "file_list": "not_included",
+    "files_in_set": [
+      "match",
+      "match"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, proofs do not cover another file",
+    "zip": "packages/group-share-with-proofs.zip",
+    "files": [
+      "files/group/1.txt",
+      "files/group/2.txt"
+    ],
+    "state": "UNVERIFIED",
+    "file_list": "not_included",
+    "files_in_set": [
+      "match",
+      "undetermined"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, proofs file without package",
+    "proof_file": "lists/group-proofs.json",
+    "files": [
+      "files/group/2.txt"
+    ],
+    "state": "VALID_MATCH",
+    "file_list": "not_included",
+    "files_in_set": [
+      "match"
+    ]
+  },
+  {
+    "rpc": null,
+    "name": "group, proofs file, RPC down",
+    "proof_file": "lists/group-proofs.json",
+    "files": [
+      "files/group/2.txt"
+    ],
+    "state": "BLOCKCHAIN_UNAVAILABLE",
+    "file_list": "not_included",
+    "files_in_set": [
+      "match"
+    ]
+  },
+  {
+    "rpc": null,
+    "name": "group, RPC down, local checks valid",
+    "zip": "packages/group-complete.zip",
+    "files": [
+      "files/group/2.txt"
+    ],
+    "state": "MATCH_CHAIN_NOT_REFRESHED",
+    "file_list": "match",
+    "files_in_set": [
+      "match"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, the group card as the original (as in 1.0.0 and 1.1.0)",
+    "zip": "packages/group-share.zip",
+    "file": "files/group-card.json",
+    "state": "VALID_MATCH",
+    "file_list": "not_included",
+    "files_in_set": [
+      "match"
+    ]
+  },
+  {
+    "rpc": "rpc/group.json",
+    "name": "group, no file",
+    "zip": "packages/group-complete.zip",
+    "state": "UNVERIFIED",
+    "file_list": "match",
+    "files_in_set": []
   }
 ]

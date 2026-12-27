@@ -1,0 +1,30 @@
+{
+  "format": "CertiChain-FileSetProofs-v1",
+  "certificate_id": "CC-0000000000000004",
+  "file_set": {
+    "schema": "CertiChain-FileSet-v1",
+    "count": 5,
+    "root": "eaefbdcce38090a345b56c67667333e4a469cdc7029e7c7f764c2d62e0b01b61"
+  },
+  "blockchain": {
+    "transaction_hash": "0x8fa4f28b2fe37e4bbd6e7d7efa2503b4d459fff919a8c56d8d9160fa4253bcac",
+    "block_number": 100,
+    "block_timestamp": 1795255200
+  },
+  "file_set_proofs": [
+    {
+      "sha256": "0726bf509169a2d4e6579e7eb8a4adba68ae5630c710024429916252357c4c51",
+      "proof": {
+        "schema": "CertiChain-FileSet-v1",
+        "index": 1,
+        "count": 5,
+        "secret": "3824d145721ae727b780f028d2fdd1146bdfa939c29b8621f46ffcb124531033",
+        "path": [
+          "a54c497693c0b42ef095abef662afe56f3c2f9094657f6a2671316618648a5cb",
+          "a9a575bc45b7acd4f2e58bc114e978b77b913cf36f3e4c6aaf3cd9a22533ed3e",
+          "b3a321a1be887c4d4f39e663d2a9b24487551ff912228634fd7a0131a1f1a5b5"
+        ]
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { PROTOCOL, PROTOCOL_VERSION } from './manifest.ts';
 import type { VerifyResult } from './verify.ts';
 
 export const VERIFIER_NAME = 'certichain-verifier';
-export const VERIFIER_VERSION = '1.1.0';
+export const VERIFIER_VERSION = '1.2.0';
 
 const host = (u: string) => {
   try {
@@ -36,6 +36,17 @@ export function buildReport(
     // §6.2: dimensión aparte. El email solo aparece si la apertura reproduce el sello firmado.
     email_seal: r.emailSeal
       ? { status: r.emailSeal.status, ...(r.emailSeal.status === 'match' ? { email: r.emailSeal.email } : {}), email_verified_at: r.emailSeal.emailVerifiedAt }
+      : null,
+    // §6.3. Con `reliable: false`, el resultado de cada archivo no significa nada.
+    file_set: r.fileSet
+      ? {
+          supported: r.fileSet.supported,
+          count: r.fileSet.count,
+          root: r.fileSet.root,
+          file_list: r.fileSet.list,
+          reliable: r.fileSet.reliable,
+          files: r.fileSet.files.map((f) => ({ name: f.name, sha256: f.sha256, status: f.status })),
+        }
       : null,
     facts: {
       certificate_id: ctx.claim?.uci ?? null,

@@ -40,18 +40,28 @@
             <h2 data-t="step1.title"></h2>
             <p class="help" data-t="step1.help"></p>
             <label class="drop" for="zip" data-drop="zip">
-              <input id="zip" class="vh" type="file" accept=".zip,application/zip">
+              <input id="zip" class="vh" type="file" accept=".zip,application/zip,.json,application/json">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
               <span class="t"><b class="name" data-t="step1.drop"></b><span class="sub" data-t="step1.or"></span></span>
               <span class="btn ghost" data-role="choose" data-t="choose"></span>
             </label>
+            <div id="list-box" class="extra" hidden>
+              <h3 data-t="group.list.title"></h3>
+              <p class="help" data-t="group.list.help"></p>
+              <label class="drop" for="list" data-drop="list">
+                <input id="list" class="vh" type="file" accept=".txt,text/plain">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+                <span class="t"><b class="name" data-t="group.list.drop"></b><span class="sub" data-t="group.list.or"></span></span>
+                <span class="btn ghost" data-role="choose" data-t="choose"></span>
+              </label>
+            </div>
           </div>
         </div>
         <div class="step">
           <span class="num" aria-hidden="true">2</span>
           <div class="grow">
-            <h2 data-t="step2.title"></h2>
-            <p class="help" data-t="step2.help"></p>
+            <h2 id="step2-title"></h2>
+            <p id="step2-help" class="help" aria-live="polite"></p>
             <label class="drop" for="file" data-drop="file">
               <input id="file" class="vh" type="file">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>
@@ -89,8 +99,13 @@
         </div>
         <table id="facts" class="kv"></table>
         <p id="validity" class="hint"></p>
+        <section id="files-box" aria-labelledby="files-title" hidden>
+          <h3 id="files-title" data-t="group.filesTitle"></h3>
+          <ul id="files" class="rows" tabindex="0" aria-labelledby="files-title"></ul>
+          <p class="hint" data-t="group.filesNote"></p>
+        </section>
         <div class="todo"><b data-t="todoTitle"></b><span id="todo"></span></div>
-        <details id="checks-box" class="checks"><summary id="checks-summary"></summary><ul id="checks"></ul></details>
+        <details id="checks-box" class="checks"><summary id="checks-summary"></summary><ul id="checks" class="rows"></ul></details>
         <div class="actions">
           <button id="download" class="btn primary" type="button" hidden data-t="download"></button>
           <button id="again" class="btn ghost" type="button" data-t="again"></button>
@@ -117,6 +132,7 @@
         </details>
         <details id="m-checks"><summary data-t="manual.checksTitle"></summary><p data-t="manual.checksBody"></p></details>
         <details id="m-scope"><summary data-t="manual.scopeTitle"></summary><p data-t="manual.scopeBody"></p></details>
+        <details id="m-group"><summary data-t="manual.groupTitle"></summary><p data-t="manual.groupBody"></p></details>
       </section>
       <section id="authentic" class="card">
         <h3 data-t="authentic.title"></h3>

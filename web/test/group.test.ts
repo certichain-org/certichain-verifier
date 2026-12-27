@@ -1,0 +1,159 @@
+/** group.test.ts — Grupos de archivos en la página (PROTOCOL §6.3). */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { buildWeb } from '../build.mjs';
+import { fixtureFetch } from '../../core/test/helpers.ts';
+import { LANGS, MESSAGES } from '../src/i18n.ts';
+
+const VEC = fileURLToPath(new URL('../../test-vectors/', import.meta.url));
+const vecFile = (p: string) => new File([readFileSync(VEC + p)], p.split('/').pop()!);
+const { html } = await buildWeb({ write: false });
+const wait = async (ok: () => boolean) => {
+  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+  expect(ok()).toBe(true);
+};
+
+function open(lang = 'es-ES', rpc: string | null = 'rpc/group.json') {
+  const fx = rpc && JSON.parse(readFileSync(VEC + rpc, 'utf8'));
+  const dom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    beforeParse(win: any) {
+      Object.assign(win, { TextEncoder, TextDecoder, Blob, File, Response, URL, AbortController, DOMException, atob, btoa });
+      Object.defineProperty(win.navigator, 'language', { value: lang, configurable: true });
+      win.fetch = fx ? fixtureFetch(fx) : async () => { throw new TypeError('fetch failed'); };
+    },
+  });
+  const doc = dom.window.document;
+  const el = <T extends HTMLElement = HTMLElement>(id: string) => doc.getElementById(id) as T;
+  el<HTMLTextAreaElement>('rpc').value = 'https://rpc.test';
+  el<HTMLTextAreaElement>('identity').value = readFileSync(`${VEC}identity.json`, 'utf8');
+  /** Como un input real: poner value = '' vacía la selección. */
+  const choose = (id: string, ...paths: string[]) => {
+    let files = paths.map(vecFile);
+    const input = el(id);
+    Object.defineProperty(input, 'files', { configurable: true, get: () => files });
+    Object.defineProperty(input, 'value', { configurable: true, get: () => files[0]?.name ?? '', set: () => { files = []; } });
+    input.dispatchEvent(new dom.window.Event('change'));
+  };
+  const verify = async () => {
+    el('verify').click();
+    await wait(() => !!el('result').dataset.state);
+    return el('result');
+  };
+  const rows = () => [...doc.querySelectorAll('#files li')].map((li) => li.querySelector('.s')!.className.replace('s ', ''));
+  return { doc, el, choose, verify, rows };
+}
+const es = MESSAGES.es.group;
+
+describe('formulario', () => {
+  it('un registro de un archivo se ve igual que siempre', async () => {
+    const p = open();
+    p.choose('zip', 'packages/valid.zip');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(p.el('step2-title').textContent).toBe(MESSAGES.es.step2.title);
+    expect(p.el<HTMLInputElement>('file').multiple).toBe(false);
+    expect(p.el('list-box').hidden).toBe(true);
+  });
+
+  it('un grupo con lista acepta varios archivos y no pide nada más', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-complete.zip');
+    await wait(() => p.el<HTMLInputElement>('file').multiple);
+    expect(p.el('step2-help').textContent).toContain('grupo de 5 archivos');
+    expect(p.el('list-box').hidden).toBe(true);
+    p.choose('file', 'files/group/1.txt', 'files/group/2.txt');
+    expect(p.doc.querySelector('[data-drop="file"] .name')!.textContent).toBe('2 archivos');
+  });
+
+  it.each(['packages/group-share.zip', 'packages/group-list-tampered.zip', 'lists/group-proofs.json'])('%s: ofrece agregar la Lista de archivos', async (pkg) => {
+    const p = open();
+    p.choose('zip', pkg);
+    await wait(() => !p.el('list-box').hidden);
+  });
+
+  it('cambiar a un registro de un archivo quita la lista y los archivos sobrantes', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-share.zip');
+    await wait(() => !p.el('list-box').hidden);
+    p.choose('list', 'lists/group.txt');
+    p.choose('file', 'files/group/1.txt', 'files/group/2.txt');
+    p.choose('zip', 'packages/valid.zip');
+    await wait(() => p.el('list-box').hidden);
+    expect(p.el<HTMLInputElement>('list').files).toHaveLength(0);
+    expect(p.el<HTMLInputElement>('file').files).toHaveLength(0);
+  });
+});
+
+describe('resultado', () => {
+  it('varios archivos del grupo: válido, con cada archivo, sin el nombre interno de la ficha', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-complete.zip');
+    p.choose('file', 'files/group/1.txt', 'files/group/4.txt');
+    const r = await p.verify(); // pulsar Verificar sin esperar a que se lea el paquete también funciona
+    expect(r.dataset.state).toBe('VALID_MATCH');
+    expect(p.el('state').textContent).toBe('Válido. Archivos en el registro: 2 de 2');
+    expect(p.rows()).toEqual(['match', 'match']);
+    expect(p.el('files').textContent).toContain('写真.txt');
+    expect(p.el('facts').textContent).toContain('Grupo de 5 archivos');
+    expect(p.doc.body.textContent).not.toContain('certichain-file-set');
+    expect(p.el('checks').textContent).toContain(es.check);
+  });
+
+  it('un archivo ajeno sale primero y en rojo', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-complete.zip');
+    p.choose('file', 'files/group/1.txt', 'files/other.txt');
+    const r = await p.verify();
+    expect(r.dataset).toMatchObject({ state: 'MISMATCH', tone: 'bad' });
+    expect(p.el('state').textContent).toContain('1 de 2');
+    expect(p.rows()).toEqual(['not_in_set', 'match']);
+  });
+
+  it('sin lista: «sin confirmar», nunca «no coincide»; al agregarla, válido', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-share.zip');
+    p.choose('file', 'files/group/1.txt');
+    const r = await p.verify();
+    expect(r.dataset).toMatchObject({ state: 'UNVERIFIED', tone: 'warn' });
+    expect(p.el('explain').textContent).toBe(es.states.listNeeded.explain);
+    const q = open();
+    q.choose('zip', 'packages/group-share.zip');
+    await wait(() => !q.el('list-box').hidden);
+    q.choose('list', 'lists/group.txt');
+    q.choose('file', 'files/group/1.txt');
+    expect((await q.verify()).dataset.state).toBe('VALID_MATCH');
+  });
+
+  it('archivo de pruebas (.json) en lugar del paquete; sin red no enseña ningún archivo como comprobado', async () => {
+    const p = open();
+    p.choose('zip', 'lists/group-proofs.json');
+    p.choose('file', 'files/group/2.txt');
+    expect((await p.verify()).dataset.state).toBe('VALID_MATCH');
+    const q = open('es', null);
+    q.choose('zip', 'lists/group-proofs.json');
+    q.choose('file', 'files/group/2.txt');
+    expect((await q.verify()).dataset.state).toBe('BLOCKCHAIN_UNAVAILABLE');
+    expect(q.el('files-box').hidden).toBe(true);
+    expect(q.rows()).toEqual([]);
+  });
+
+  it('sin archivos: pide elegirlos', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-complete.zip');
+    await p.verify();
+    expect(p.el('state').textContent).toBe(es.states.noFiles.title);
+    expect(p.el('explain').textContent).toContain('5');
+  });
+
+  it('en los 4 idiomas no queda ningún hueco {…} sin rellenar', async () => {
+    for (const l of LANGS) {
+      const p = open(l);
+      p.choose('zip', 'packages/group-share.zip');
+      p.choose('file', 'files/group/1.txt');
+      await p.verify();
+      expect(p.doc.querySelector('main')!.textContent, l).not.toMatch(/\{\w+\}/);
+    }
+  });
+});

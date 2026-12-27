@@ -1,0 +1,10 @@
+CertiChain-FileList-v1
+# Lista de archivos · File list
+# key: esta línea es texto libre
+key: e79f56760e9a4f9502bf98629e449526e16b482a7ca2fc5e8155737c504e551b
+files: 5
+1	c9de3f7bc9308bc2d5cec278bc4f5f2059dbe398f83839708a400bc30dc9f428	47	día 1/foto (1).txt
+2	0726bf509169a2d4e6579e7eb8a4adba68ae5630c710024429916252357c4c51	47	día 1/niño.txt
+3	c2f0c2f2e1be3c461960c5ab38e3852b2b15bbbf5a3a2d6cf3e9efb9f0b465a6	47	día 2/foto (1).txt
+4	63321f9927770f53ce9c16899f374d5bd0725aca07c112316bdc91b7d94d1296	47	写真.txt
+5	aabe71c70d6b3c4ed425fae2a06d31b3f4469baa683eefca47ff8b2d4b934bf1	47	zeta.txt

@@ -5,6 +5,7 @@
  * así lo que se lee es exactamente lo que se firmó (sin claves duplicadas ni espacios ambiguos).
  */
 
+import { checkCard, type FileSetClaim } from './file-set.ts';
 import { canonicalize, utf8 } from './jcs.ts';
 import { sha256Hex } from './sha256.ts';
 
@@ -29,6 +30,8 @@ export interface Manifest {
   registration?: { status: string; registered_at: string };
   verification_url?: string;
   declared_validity?: { valid_until: string };
+  /** Grupo de archivos (§6.3): el registro cubre varios archivos con una sola huella. */
+  file_set?: FileSetClaim;
 }
 
 export type ManifestErrorCode = 'malformed' | 'not_canonical' | 'unsupported_protocol' | 'unsupported_version' | 'invalid_field';
@@ -96,6 +99,8 @@ export function parseManifest(bytes: Uint8Array): Manifest {
     const v = m.declared_validity;
     req(isObj(v) && typeof v.valid_until === 'string' && DATE.test(v.valid_until) && !Number.isNaN(Date.parse(`${v.valid_until}T00:00:00Z`)), 'declared_validity');
   }
+  // §6.3: la ficha del grupo debe dar la huella firmada. Un esquema desconocido no invalida el registro: solo no se sabe leer.
+  if (m.file_set !== undefined) req(isObj(m.file_set) && checkCard(m.file_set as unknown as FileSetClaim, m.integrity.hash) !== 'invalid', 'file_set');
   return m as unknown as Manifest;
 }
 
