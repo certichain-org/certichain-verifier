@@ -10,7 +10,7 @@ import { PROTOCOL, PROTOCOL_VERSION } from './manifest.ts';
 import type { VerifyResult } from './verify.ts';
 
 export const VERIFIER_NAME = 'certichain-verifier';
-export const VERIFIER_VERSION = '1.2.0';
+export const VERIFIER_VERSION = '1.2.1';
 
 const host = (u: string) => {
   try {

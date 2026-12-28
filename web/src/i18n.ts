@@ -32,7 +32,11 @@ export interface Messages {
   verifying: string;
   hashing: string;
   advanced: { summary: string; rpcLabel: string; rpcHint: string; identityLabel: string; identityPlaceholder: string };
-  errors: { identityJson: string; tooLarge: string; failed: string; missing: string };
+  errors: { identityJson: string; tooLarge: string; failed: string; missing: string; notPackage: string };
+  /** Paquete leído, falta el original (registro de un archivo); y el botón que vuelve sin perder el paquete. */
+  noFile: State;
+  pickFile: string;
+  pickFiles: string;
   states: Record<'VALID_MATCH' | 'MISMATCH' | 'INVALID_PROOF' | 'UNVERIFIED' | 'BLOCKCHAIN_UNAVAILABLE' | 'MATCH_CHAIN_NOT_REFRESHED', State>;
   todoTitle: string;
   labels: { file: string; uci: string; registered: string; registeredNote: string; hash: string; yourHash: string; network: string; issuer: string; validity: string; accountEmail: string };
@@ -102,7 +106,7 @@ const es: Messages = {
   title: 'Comprueba un registro de CertiChain sin depender de nadie',
   lead: 'Esta página funciona sola, en tu equipo. Calcula la huella de tu archivo, comprueba la firma del Paquete de Evidencia y consulta la blockchain directamente. Los servidores de CertiChain no intervienen.',
   facts: ['Tu archivo no sale de tu equipo', 'Funciona sin instalar nada', 'Código abierto (licencia MIT)'],
-  step1: { title: 'Elige el Paquete de Evidencia', help: 'El archivo .zip que descargaste de CertiChain junto con tu certificado.', drop: 'Arrastra el .zip aquí', or: 'o elígelo con el botón' },
+  step1: { title: 'Elige el Paquete de Evidencia', help: 'El archivo CC-….zip que descargaste de CertiChain, sin descomprimir. Si lo extrajiste para abrir esta página, elige igualmente el .zip.', drop: 'Arrastra el .zip aquí', or: 'o elígelo con el botón' },
   step2: { title: 'Elige el archivo original', help: 'El archivo que se registró (foto, PDF, video…). Se analiza aquí mismo y nunca se envía a ningún sitio.', drop: 'Arrastra el archivo aquí', or: 'o elígelo con el botón' },
   choose: 'Elegir archivo',
   change: 'Cambiar',
@@ -121,8 +125,12 @@ const es: Messages = {
     identityJson: 'La identidad esperada no es un JSON válido.',
     tooLarge: 'El Paquete de Evidencia es demasiado grande (más de 70 MB): no es un paquete de CertiChain.',
     failed: 'No se pudo verificar: {error}',
-    missing: 'Elige el Paquete de Evidencia y el archivo original.',
+    missing: 'Elige primero el Paquete de Evidencia: el archivo CC-….zip, sin descomprimir.',
+    notPackage: 'Este archivo no es un Paquete de Evidencia de CertiChain. Elige el archivo CC-….zip tal como lo descargaste, sin descomprimirlo ni volver a comprimirlo. ¿Es tu Copia segura? El paquete está dentro: extrae de ella el archivo CC-….zip.',
   },
+  noFile: { title: 'Falta elegir el archivo original', explain: 'El paquete ya está elegido. Falta el archivo que quieres comprobar.', todo: 'Elige el archivo original y vuelve a pulsar Verificar.' },
+  pickFile: 'Elegir el archivo original',
+  pickFiles: 'Elegir los archivos originales',
   states: {
     VALID_MATCH: { title: 'Válido: el archivo coincide', explain: 'Es exactamente el archivo registrado. La firma de CertiChain y el registro en la blockchain son auténticos.', todo: 'Puedes descargar el informe para adjuntarlo como constancia de esta comprobación.' },
     MISMATCH: { title: 'No coincide: no es el archivo registrado', explain: 'El registro es auténtico, pero el archivo que elegiste tiene otra huella. Aunque se vea igual, al menos un byte es distinto.', todo: 'Comprueba que elegiste la versión original, sin editar, comprimir ni convertir. Al reenviar fotos por mensajería o guardar un PDF de nuevo, el archivo cambia.' },
@@ -172,7 +180,7 @@ const es: Messages = {
       valid: { title: 'Válido. Archivos en el registro: {ok} de {n}', explain: 'Lo que elegiste forma parte del grupo registrado, sin un solo byte cambiado. La firma de CertiChain y el registro en la blockchain son auténticos.', todo: 'Puedes descargar el informe para adjuntarlo como constancia de esta comprobación.' },
       mismatch: { title: 'No todo coincide. Archivos en el registro: {ok} de {n}', explain: 'El registro es auténtico, pero lo marcado como «No está en el registro» no forma parte del grupo. Aunque se vea igual, al menos un byte es distinto.', todo: 'Comprueba que elegiste los originales, sin editar, comprimir ni convertir. Al reenviar fotos por mensajería, el archivo cambia. Si elegiste un .zip con los archivos, extráelos primero.' },
       offline: { title: 'Coincide, pero sin consultar la blockchain', explain: 'Lo que elegiste forma parte del grupo firmado, pero no se pudo actualizar el estado en la blockchain. Esto no significa que el registro sea falso.', todo: 'Vuelve a verificar con conexión para confirmar el estado actual en la blockchain.' },
-      noFiles: { title: 'Falta elegir los archivos', explain: 'Este registro es de un grupo de {n} archivos.', todo: 'Elige uno o varios de los archivos originales y vuelve a pulsar Verificar.' },
+      noFiles: { title: 'Falta elegir los archivos', explain: 'Este registro es de un grupo de {n} archivos.', todo: 'El paquete ya está elegido. Elige uno o varios de los archivos originales y vuelve a pulsar Verificar.' },
       listNeeded: { title: 'Sin confirmar. Archivos en el registro: {ok} de {n}', explain: 'Falta una Lista de archivos válida, así que no se puede saber si lo marcado como «Sin confirmar» está en el grupo. Eso no significa que no esté.', todo: 'Pide a quien registró el grupo su Lista de archivos (.txt) o el Paquete de Evidencia completo.' },
       unreadable: { title: 'Sin confirmar. Archivos en el registro: {ok} de {n}', explain: 'Hay archivos que no se pudieron leer. Quizá solo están en la nube, o elegiste una carpeta.', todo: 'Descárgalos a tu equipo y elígelos de nuevo.' },
       unsupported: { title: 'Sin confirmar', explain: 'Este registro usa un formato de grupo más nuevo que este verificador.', todo: 'Descarga la última versión del verificador en la dirección que aparece en «¿Es este el verificador auténtico?».' },
@@ -212,7 +220,7 @@ const en: Messages = {
   title: 'Check a CertiChain registration without relying on anyone',
   lead: 'This page works on its own, on your device. It computes your file’s fingerprint, checks the Evidence Package signature and queries the blockchain directly. CertiChain’s servers are not involved.',
   facts: ['Your file never leaves your device', 'Nothing to install', 'Open source (MIT license)'],
-  step1: { title: 'Choose the Evidence Package', help: 'The .zip file you downloaded from CertiChain together with your certificate.', drop: 'Drop the .zip here', or: 'or choose it with the button' },
+  step1: { title: 'Choose the Evidence Package', help: 'The CC-….zip file you downloaded from CertiChain, not extracted. If you extracted it to open this page, still choose the .zip.', drop: 'Drop the .zip here', or: 'or choose it with the button' },
   step2: { title: 'Choose the original file', help: 'The file that was registered (photo, PDF, video…). It is analyzed right here and never sent anywhere.', drop: 'Drop the file here', or: 'or choose it with the button' },
   choose: 'Choose file',
   change: 'Change',
@@ -231,8 +239,12 @@ const en: Messages = {
     identityJson: 'The expected identity is not valid JSON.',
     tooLarge: 'The Evidence Package is too large (more than 70 MB): it is not a CertiChain package.',
     failed: 'Could not verify: {error}',
-    missing: 'Choose the Evidence Package and the original file.',
+    missing: 'Choose the Evidence Package first: the CC-….zip file, not extracted.',
+    notPackage: 'This file is not a CertiChain Evidence Package. Choose the CC-….zip file exactly as you downloaded it, without extracting or zipping it again. Is it your Safe Copy? The package is inside: extract the CC-….zip file from it.',
   },
+  noFile: { title: 'Choose the original file to check', explain: 'The package is already chosen. The file you want to check is missing.', todo: 'Choose the original file, then press Verify again.' },
+  pickFile: 'Choose the original file',
+  pickFiles: 'Choose the original files',
   states: {
     VALID_MATCH: { title: 'Valid — the file matches', explain: 'It is exactly the registered file. CertiChain’s signature and the blockchain record are authentic.', todo: 'You can download the report and attach it as a record of this check.' },
     MISMATCH: { title: 'Mismatch — this is not the registered file', explain: 'The registration is authentic, but the file you chose has a different fingerprint. Even if it looks the same, at least one byte differs.', todo: 'Make sure you chose the original version, not edited, compressed or converted. Forwarding photos through messaging apps or saving a PDF again changes the file.' },
@@ -282,7 +294,7 @@ const en: Messages = {
       valid: { title: 'Valid. Files in the registration: {ok} of {n}', explain: 'What you chose is part of the registered group, without a single byte changed. CertiChain’s signature and the blockchain record are authentic.', todo: 'You can download the report and attach it as a record of this check.' },
       mismatch: { title: 'Not everything matches. Files in the registration: {ok} of {n}', explain: 'The registration is authentic, but anything marked “Not in the registration” is not part of the group. Even if it looks the same, at least one byte differs.', todo: 'Make sure you chose the originals, not edited, compressed or converted. Forwarding photos through messaging apps changes the file. If you chose a .zip containing the files, extract them first.' },
       offline: { title: 'Matches, but the blockchain was not queried', explain: 'What you chose is part of the signed group, but the blockchain status could not be refreshed. This does not mean the registration is fake.', todo: 'Verify again with a connection to confirm the current blockchain status.' },
-      noFiles: { title: 'Choose the files to check', explain: 'This registration covers a group of {n} files.', todo: 'Choose one or more of the original files, then press Verify again.' },
+      noFiles: { title: 'Choose the files to check', explain: 'This registration covers a group of {n} files.', todo: 'The package is already chosen. Choose one or more of the original files, then press Verify again.' },
       listNeeded: { title: 'Not confirmed. Files in the registration: {ok} of {n}', explain: 'A valid File list is missing, so it is not possible to tell whether anything marked “Not confirmed” is in the group. That does not mean it is not.', todo: 'Ask whoever registered the group for their File list (.txt) or the complete Evidence Package.' },
       unreadable: { title: 'Not confirmed. Files in the registration: {ok} of {n}', explain: 'Some files could not be read. They may exist only in the cloud, or you chose a folder.', todo: 'Download them to your device and choose them again.' },
       unsupported: { title: 'Not confirmed', explain: 'This registration uses a group format newer than this verifier.', todo: 'Download the latest version of the verifier from the address shown under “Is this the authentic verifier?”.' },
@@ -322,7 +334,7 @@ const de: Messages = {
   title: 'Prüfe eine CertiChain-Registrierung, ohne jemandem vertrauen zu müssen',
   lead: 'Diese Seite arbeitet allein, auf deinem Gerät. Sie berechnet den Fingerabdruck deiner Datei, prüft die Signatur des Nachweispakets und fragt die Blockchain direkt ab. Die Server von CertiChain sind nicht beteiligt.',
   facts: ['Deine Datei verlässt dein Gerät nicht', 'Keine Installation nötig', 'Open Source (MIT-Lizenz)'],
-  step1: { title: 'Wähle das Nachweispaket', help: 'Die .zip-Datei, die du zusammen mit deinem Zertifikat von CertiChain heruntergeladen hast.', drop: 'Zieh die .zip-Datei hierher', or: 'oder wähle sie mit der Schaltfläche' },
+  step1: { title: 'Wähle das Nachweispaket', help: 'Die Datei CC-….zip, die du von CertiChain heruntergeladen hast, nicht entpackt. Wenn du sie entpackt hast, um diese Seite zu öffnen, wähle trotzdem die .zip-Datei.', drop: 'Zieh die .zip-Datei hierher', or: 'oder wähle sie mit der Schaltfläche' },
   step2: { title: 'Wähle die Originaldatei', help: 'Die registrierte Datei (Foto, PDF, Video …). Sie wird hier geprüft und nirgendwohin gesendet.', drop: 'Zieh die Datei hierher', or: 'oder wähle sie mit der Schaltfläche' },
   choose: 'Datei wählen',
   change: 'Ändern',
@@ -341,8 +353,12 @@ const de: Messages = {
     identityJson: 'Die erwartete Identität ist kein gültiges JSON.',
     tooLarge: 'Das Nachweispaket ist zu groß (mehr als 70 MB): Es ist kein CertiChain-Paket.',
     failed: 'Prüfung nicht möglich: {error}',
-    missing: 'Wähle das Nachweispaket und die Originaldatei.',
+    missing: 'Wähle zuerst das Nachweispaket: die Datei CC-….zip, nicht entpackt.',
+    notPackage: 'Diese Datei ist kein Nachweispaket von CertiChain. Wähle die Datei CC-….zip genau so, wie du sie heruntergeladen hast, ohne sie zu entpacken oder neu zu packen. Ist es deine Sicherheitskopie? Das Paket liegt darin: Entpacke daraus die Datei CC-….zip.',
   },
+  noFile: { title: 'Die Originaldatei fehlt noch', explain: 'Das Paket ist schon ausgewählt. Es fehlt die Datei, die du prüfen möchtest.', todo: 'Wähle die Originaldatei und klicke erneut auf Prüfen.' },
+  pickFile: 'Originaldatei auswählen',
+  pickFiles: 'Originaldateien auswählen',
   states: {
     VALID_MATCH: { title: 'Gültig: Die Datei stimmt überein', explain: 'Es ist genau die registrierte Datei. Die Signatur von CertiChain und der Eintrag in der Blockchain sind echt.', todo: 'Du kannst den Bericht herunterladen und als Beleg dieser Prüfung beifügen.' },
     MISMATCH: { title: 'Keine Übereinstimmung: nicht die registrierte Datei', explain: 'Die Registrierung ist echt, aber die gewählte Datei hat einen anderen Fingerabdruck. Auch wenn sie gleich aussieht, ist mindestens ein Byte anders.', todo: 'Prüfe, ob du die Originalversion gewählt hast, nicht bearbeitet, komprimiert oder umgewandelt. Das Weiterleiten von Fotos über Messenger oder erneutes Speichern eines PDFs verändert die Datei.' },
@@ -392,7 +408,7 @@ const de: Messages = {
       valid: { title: 'Gültig. Dateien in der Registrierung: {ok} von {n}', explain: 'Deine Auswahl gehört zur registrierten Gruppe, ohne ein einziges geändertes Byte. Die Signatur von CertiChain und der Eintrag in der Blockchain sind echt.', todo: 'Du kannst den Bericht herunterladen und als Beleg dieser Prüfung beifügen.' },
       mismatch: { title: 'Nicht alles stimmt überein. Dateien in der Registrierung: {ok} von {n}', explain: 'Die Registrierung ist echt, aber was als „Nicht in der Registrierung“ markiert ist, gehört nicht zur Gruppe. Auch wenn es gleich aussieht, ist mindestens ein Byte anders.', todo: 'Prüfe, ob du die Originale gewählt hast, nicht bearbeitet, komprimiert oder umgewandelt. Das Weiterleiten von Fotos über Messenger verändert die Datei. Wenn du eine .zip-Datei mit den Dateien gewählt hast, entpacke sie zuerst.' },
       offline: { title: 'Stimmt überein, aber ohne Blockchain-Abfrage', explain: 'Deine Auswahl gehört zur signierten Gruppe, aber der Status in der Blockchain konnte nicht aktualisiert werden. Das bedeutet nicht, dass die Registrierung falsch ist.', todo: 'Prüfe erneut mit Verbindung, um den aktuellen Status in der Blockchain zu bestätigen.' },
-      noFiles: { title: 'Wähle die Dateien aus', explain: 'Diese Registrierung gehört zu einer Gruppe von {n} Dateien.', todo: 'Wähle eine oder mehrere der Originaldateien und klicke erneut auf Prüfen.' },
+      noFiles: { title: 'Wähle die Dateien aus', explain: 'Diese Registrierung gehört zu einer Gruppe von {n} Dateien.', todo: 'Das Paket ist schon ausgewählt. Wähle eine oder mehrere der Originaldateien und klicke erneut auf Prüfen.' },
       listNeeded: { title: 'Nicht bestätigt. Dateien in der Registrierung: {ok} von {n}', explain: 'Es fehlt eine gültige Dateiliste. Daher lässt sich nicht feststellen, ob das als „Nicht bestätigt“ Markierte zur Gruppe gehört. Das heißt nicht, dass es nicht dazugehört.', todo: 'Bitte die Person, die die Gruppe registriert hat, um ihre Dateiliste (.txt) oder das vollständige Nachweispaket.' },
       unreadable: { title: 'Nicht bestätigt. Dateien in der Registrierung: {ok} von {n}', explain: 'Einige Dateien konnten nicht gelesen werden. Vielleicht liegen sie nur in der Cloud, oder du hast einen Ordner gewählt.', todo: 'Lade sie auf dein Gerät herunter und wähle sie erneut.' },
       unsupported: { title: 'Nicht bestätigt', explain: 'Diese Registrierung verwendet ein Gruppenformat, das neuer ist als dieses Prüfprogramm.', todo: 'Lade die neueste Version des Prüfprogramms herunter. Die Adresse steht unter „Ist das das echte Prüfprogramm?“.' },
@@ -432,7 +448,7 @@ const fr: Messages = {
   title: 'Vérifiez un enregistrement CertiChain sans dépendre de personne',
   lead: 'Cette page fonctionne seule, sur votre appareil. Elle calcule l’empreinte de votre fichier, contrôle la signature du dossier de preuve et interroge directement la blockchain. Les serveurs de CertiChain n’interviennent pas.',
   facts: ['Votre fichier ne quitte pas votre appareil', 'Rien à installer', 'Open source (licence MIT)'],
-  step1: { title: 'Choisissez le dossier de preuve', help: 'Le fichier .zip que vous avez téléchargé sur CertiChain avec votre certificat.', drop: 'Déposez le .zip ici', or: 'ou choisissez-le avec le bouton' },
+  step1: { title: 'Choisissez le dossier de preuve', help: 'Le fichier CC-….zip que vous avez téléchargé sur CertiChain, sans l’extraire. Si vous l’avez extrait pour ouvrir cette page, choisissez quand même le .zip.', drop: 'Déposez le .zip ici', or: 'ou choisissez-le avec le bouton' },
   step2: { title: 'Choisissez le fichier original', help: 'Le fichier enregistré (photo, PDF, vidéo…). Il est analysé ici même et n’est jamais envoyé nulle part.', drop: 'Déposez le fichier ici', or: 'ou choisissez-le avec le bouton' },
   choose: 'Choisir un fichier',
   change: 'Changer',
@@ -451,8 +467,12 @@ const fr: Messages = {
     identityJson: 'L’identité attendue n’est pas un JSON valide.',
     tooLarge: `Le dossier de preuve est trop volumineux (plus de 70${NB}Mo)${NB}: ce n’est pas un dossier CertiChain.`,
     failed: `Vérification impossible${NB}: {error}`,
-    missing: 'Choisissez le dossier de preuve et le fichier original.',
+    missing: 'Choisissez d’abord le dossier de preuve : le fichier CC-….zip, sans l’extraire.',
+    notPackage: 'Ce fichier n’est pas un dossier de preuve de CertiChain. Choisissez le fichier CC-….zip tel que vous l’avez téléchargé, sans l’extraire ni le compresser à nouveau. Est-ce votre Copie de sécurité ? Le dossier se trouve à l’intérieur : extrayez-en le fichier CC-….zip.',
   },
+  noFile: { title: 'Il manque le fichier original', explain: 'Le dossier est déjà choisi. Il manque le fichier que vous voulez vérifier.', todo: 'Choisissez le fichier original, puis cliquez à nouveau sur Vérifier.' },
+  pickFile: 'Choisir le fichier original',
+  pickFiles: 'Choisir les fichiers originaux',
   states: {
     VALID_MATCH: { title: `Valide${NB}: le fichier correspond`, explain: 'C’est exactement le fichier enregistré. La signature de CertiChain et l’enregistrement sur la blockchain sont authentiques.', todo: 'Vous pouvez télécharger le rapport et le joindre comme trace de cette vérification.' },
     MISMATCH: { title: `Pas de correspondance${NB}: ce n’est pas le fichier enregistré`, explain: 'L’enregistrement est authentique, mais le fichier choisi a une autre empreinte. Même s’il paraît identique, au moins un octet diffère.', todo: 'Vérifiez que vous avez choisi la version originale, sans modification, compression ni conversion. Transférer des photos par messagerie ou réenregistrer un PDF modifie le fichier.' },
@@ -502,7 +522,7 @@ const fr: Messages = {
       valid: { title: `Valide. Fichiers dans l’enregistrement${NB}: {ok} sur {n}`, explain: 'Votre sélection fait partie du groupe enregistré, sans un seul octet modifié. La signature de CertiChain et l’enregistrement sur la blockchain sont authentiques.', todo: 'Vous pouvez télécharger le rapport et le joindre comme trace de cette vérification.' },
       mismatch: { title: `Tout ne correspond pas. Fichiers dans l’enregistrement${NB}: {ok} sur {n}`, explain: `L’enregistrement est authentique, mais ce qui est marqué «${NB}Absent de l’enregistrement${NB}» ne fait pas partie du groupe. Même si l’apparence est identique, au moins un octet diffère.`, todo: 'Vérifiez que vous avez choisi les originaux, sans modification, compression ni conversion. Transférer des photos par messagerie modifie le fichier. Si vous avez choisi un .zip contenant les fichiers, extrayez-les d’abord.' },
       offline: { title: 'Correspond, sans interroger la blockchain', explain: 'Votre sélection fait partie du groupe signé, mais l’état sur la blockchain n’a pas pu être actualisé. Cela ne signifie pas que l’enregistrement est faux.', todo: 'Vérifiez à nouveau avec une connexion pour confirmer l’état actuel sur la blockchain.' },
-      noFiles: { title: 'Choisissez les fichiers à vérifier', explain: 'Cet enregistrement porte sur un groupe de {n} fichiers.', todo: 'Choisissez un ou plusieurs des fichiers originaux, puis cliquez à nouveau sur Vérifier.' },
+      noFiles: { title: 'Choisissez les fichiers à vérifier', explain: 'Cet enregistrement porte sur un groupe de {n} fichiers.', todo: 'Le dossier est déjà choisi. Choisissez un ou plusieurs des fichiers originaux, puis cliquez à nouveau sur Vérifier.' },
       listNeeded: { title: `Non confirmé. Fichiers dans l’enregistrement${NB}: {ok} sur {n}`, explain: `Il manque une Liste des fichiers valide${NB}: impossible de savoir si ce qui est marqué «${NB}Non confirmé${NB}» fait partie du groupe. Cela ne signifie pas que ce n’est pas le cas.`, todo: 'Demandez à la personne qui a enregistré le groupe sa Liste des fichiers (.txt) ou le dossier de preuve complet.' },
       unreadable: { title: `Non confirmé. Fichiers dans l’enregistrement${NB}: {ok} sur {n}`, explain: 'Certains fichiers n’ont pas pu être lus. Ils sont peut-être uniquement dans le cloud, ou vous avez choisi un dossier.', todo: 'Téléchargez-les sur votre appareil et choisissez-les à nouveau.' },
       unsupported: { title: 'Non confirmé', explain: 'Cet enregistrement utilise un format de groupe plus récent que ce vérificateur.', todo: `Téléchargez la dernière version du vérificateur à l’adresse indiquée sous «${NB}Est-ce le vérificateur authentique${NB}?${NB}».` },
