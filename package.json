@@ -1,6 +1,6 @@
 {
   "name": "certichain-verifier",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Independent, open source verifier for CertiChain Evidence Packages (CertiChain-Evidence protocol v1.0).",
   "license": "MIT",

@@ -33,6 +33,7 @@ h1{font-size:clamp(28px,5vw,40px);line-height:1.15;letter-spacing:-.02em;margin:
 .drop{display:flex;align-items:center;gap:14px;border:1.5px dashed var(--line2);border-radius:14px;padding:16px;background:var(--bg);cursor:pointer}
 .drop:focus-within{outline:3px solid var(--brand);outline-offset:2px}
 .drop.over{border-color:var(--brand)}
+.note{margin:10px 0 0;padding:12px 14px;border:1px solid var(--warn-line);border-radius:12px;background:var(--warn-bg);font-size:15px}
 .drop svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--brand);stroke-width:1.8;stroke-linejoin:round}
 .drop .t{flex:1;min-width:0;display:block}
 .drop .name{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
+import { zipSync } from 'fflate';
 import { buildWeb } from '../build.mjs';
 import { fixtureFetch } from '../../core/test/helpers.ts';
 import { LANGS, MESSAGES } from '../src/i18n.ts';
@@ -192,5 +193,83 @@ describe('resultado', () => {
       await p.verify();
       expect(p.doc.querySelector('main')!.textContent, l).not.toMatch(/\{\w+\}/);
     }
+  });
+});
+
+describe('avisos claros (v1.2.1)', () => {
+  it('hay un solo Paquete de Evidencia: nada habla de uno «completo» o «para compartir»; el que no trae la lista es el de la página pública', () => {
+    const OLD = /Evidencia completo|para compartir|complete Evidence Package|for sharing|vollständige[sn]? Nachweispaket|zum Teilen|dossier de preuve complet|pour être partagé/i;
+    const PUBLIC = { es: /página pública/, en: /public page/, de: /öffentlichen Seite/, fr: /page publique/ } as const;
+    for (const lang of LANGS) {
+      expect(JSON.stringify(MESSAGES[lang]), lang).not.toMatch(OLD);
+      expect(MESSAGES[lang].group.states.listNeeded.todo, lang).toMatch(PUBLIC[lang]);
+      expect(MESSAGES[lang].manual.groupBody, lang).toMatch(PUBLIC[lang]);
+    }
+  });
+
+  const E = MESSAGES.es.errors;
+  const zipOf = (name: string, files: Record<string, string>) =>
+    new File([zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, new TextEncoder().encode(v)])))], name);
+
+  it('sin paquete: avisa en el paso 1 y no enseña ningún resultado', async () => {
+    const p = open();
+    p.choose('file', 'files/group/1.txt');
+    p.el('verify').click();
+    await wait(() => !p.el('zip-note').hidden);
+    expect(p.el('zip-note').textContent).toBe(E.missing);
+    expect(p.el('result').hidden).toBe(true);
+    expect(p.doc.activeElement?.id).toBe('zip');
+    p.choose('zip', 'packages/group-complete.zip');
+    await wait(() => p.el('zip-note').hidden);
+  });
+
+  it.each([
+    ['Copia segura', () => zipOf('copia.zip', { 'Boda/1.jpg': 'x', 'CertiChain/LEEME.txt': 'x' })],
+    ['paquete extraído y vuelto a comprimir', () => zipOf('CC-1.zip', { 'CC-1/manifest.json': '{}' })],
+    ['un archivo que no es ZIP', () => new File(['hola'], 'foto.jpg')],
+  ])('%s en el paso 1: explica cuál elegir y no lo llama «prueba no válida»', async (_n, make) => {
+    const p = open();
+    p.choose('zip', make());
+    await wait(() => !p.el('zip-note').hidden);
+    expect(p.el('zip-note').textContent).toBe(E.notPackage);
+    expect(p.doc.querySelector('[data-drop="zip"]')!.classList.contains('filled')).toBe(false);
+    p.choose('file', 'files/group/1.txt');
+    p.el('verify').click();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(p.el('result').hidden).toBe(true);
+    expect(p.el('zip-note').hidden).toBe(false);
+  });
+
+  it('un paquete con manifest.json pero incompleto o alterado sigue siendo «prueba no válida»', async () => {
+    const p = open();
+    p.choose('zip', zipOf('CC-1.zip', { 'manifest.json': '{}', 'extra.txt': 'x' }));
+    p.choose('file', 'files/group/1.txt');
+    expect((await p.verify()).dataset.state).toBe('INVALID_PROOF');
+    expect(p.el('again').textContent).toBe(MESSAGES.es.again);
+  });
+
+  it('solo faltan los originales: el botón vuelve sin perder el paquete', async () => {
+    const p = open();
+    p.choose('zip', 'packages/group-complete.zip');
+    expect((await p.verify()).dataset.state).toBe('UNVERIFIED');
+    expect(p.el('state').textContent).toBe(es.states.noFiles.title);
+    expect(p.el('again').textContent).toBe(MESSAGES.es.pickFiles);
+    p.el('again').click();
+    expect(p.el('form').hidden).toBe(false);
+    expect(p.el<HTMLInputElement>('zip').files!.length).toBe(1);
+    expect(p.doc.activeElement?.id).toBe('file');
+    p.choose('file', 'files/group/1.txt');
+    expect((await p.verify()).dataset.state).toBe('VALID_MATCH');
+    expect(p.el('again').textContent).toBe(MESSAGES.es.again);
+    p.el('again').click();
+    expect(p.el<HTMLInputElement>('zip').files!.length).toBe(0);
+  });
+
+  it('registro de un archivo sin su original: lo dice, en lugar de «no hay datos suficientes»', async () => {
+    const p = open('es-ES', 'rpc/valid.json');
+    p.choose('zip', 'packages/valid.zip');
+    await p.verify();
+    expect(p.el('state').textContent).toBe(MESSAGES.es.noFile.title);
+    expect(p.el('again').textContent).toBe(MESSAGES.es.pickFile);
   });
 });

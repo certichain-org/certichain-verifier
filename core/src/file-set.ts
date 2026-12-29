@@ -106,7 +106,7 @@ export interface FileList {
   files: { sha256: string; path: string | null }[];
 }
 
-/** `file_set_list` de verification-proof.json (solo en el paquete completo del titular). */
+/** `file_set_list` de verification-proof.json (solo en el paquete del titular; sin los nombres si los excluyó). */
 export function listFromPackage(raw: unknown): FileList | null {
   if (!isObj(raw) || !isHash(raw.key) || !Array.isArray(raw.files) || !isCount(raw.files.length)) return null;
   const files: FileList['files'] = [];

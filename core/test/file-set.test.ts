@@ -134,7 +134,7 @@ describe('verify — grupos', () => {
     expect(r.fileSet!.totalBytes).toBe(5 * vec('files/group/1.txt').length);
     expect((r.report as any).file_set).toMatchObject({ file_list: 'match', reliable: true, files: [{ name: '2.txt', status: 'match' }, { status: 'match' }] });
     expect(JSON.stringify(r.report)).not.toContain('niño'); // los nombres de la lista no salen en el informe
-    expect((r.report as any).verifier.version).toBe('1.2.0');
+    expect((r.report as any).verifier.version).toBe('1.2.1');
   });
 
   it('un archivo ilegible no detiene a los demás ni da «no está»', async () => {

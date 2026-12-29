@@ -36,6 +36,10 @@ let lang: Lang = pickLang(navigator.language);
 let last: VerifyResult | null = null;
 /** Lo que dice el paquete elegido, solo para preparar el formulario: el resultado lo decide siempre `verify`. */
 let group: { count: number; hasList: boolean } | null = null;
+/** Aviso del paso 1: falta el paquete, o lo elegido es otra cosa (nunca da nada por bueno). */
+let zipNote: 'missing' | 'notPackage' | null = null;
+/** El último resultado se obtuvo sin originales: su botón vuelve al formulario sin perder el paquete. */
+let needsFiles = false;
 let inspecting: Promise<void> = Promise.resolve();
 const m = (): Messages => MESSAGES[lang];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
@@ -68,9 +72,10 @@ function paintDrop(id: DropId): void {
   const files = id === 'file' ? all : all.slice(0, 1); // del paquete y de la lista solo se usa uno
   const f = files[0];
   const step = id === 'zip' ? m().step1 : id === 'list' ? m().group.list : many ? m().group.step2 : m().step2;
-  zone.classList.toggle('filled', !!f);
+  const foreign = id === 'zip' && zipNote === 'notPackage';
+  zone.classList.toggle('filled', !!f && !foreign);
   zone.querySelector('.name')!.textContent = !f ? step.drop : files.length > 1 ? fill(m().group.selected, { n: count(files.length) }) : f.name;
-  zone.querySelector('.sub')!.textContent = f ? `${formatBytes(files.reduce((n, x) => n + x.size, 0))} · ${m().ready}` : step.or;
+  zone.querySelector('.sub')!.textContent = f ? `${formatBytes(files.reduce((n, x) => n + x.size, 0))}${foreign ? '' : ` · ${m().ready}`}` : step.or;
   zone.querySelector('[data-role="choose"]')!.textContent = f ? m().change : many ? m().group.choose : m().choose;
 }
 
@@ -82,6 +87,32 @@ function paintForm(): void {
   $<HTMLInputElement>('file').multiple = group !== null;
   $('list-box').hidden = !group || group.hasList;
   for (const id of ['zip', 'list', 'file'] as const) paintDrop(id);
+  paintNote();
+}
+
+function paintNote(): void {
+  $('zip-note').hidden = !zipNote;
+  $('zip-note').textContent = zipNote ? m().errors[zipNote] : '';
+}
+
+/**
+ * ¿Es claramente otra cosa? Un archivo que no es ZIP, o un ZIP sin `manifest.json` en su raíz (la Copia segura, una carpeta
+ * vuelta a comprimir…). Un ZIP que no se puede leer se deja a `verify`: puede ser un paquete dañado.
+ */
+function isForeign(z: Uint8Array): boolean {
+  if (z[0] !== 0x50 || z[1] !== 0x4b) return true; // sin «PK»
+  const dv = new DataView(z.buffer, z.byteOffset, z.byteLength);
+  let end = z.length - 22;
+  for (const stop = Math.max(0, end - 0xffff); end >= stop && dv.getUint32(end, true) !== 0x06054b50; ) end--;
+  if (end < 0 || dv.getUint32(end, true) !== 0x06054b50) return false;
+  let p = dv.getUint32(end + 16, true);
+  for (let n = dv.getUint16(end + 10, true); n > 0; n--) {
+    if (p + 46 > z.length || dv.getUint32(p, true) !== 0x02014b50) return false;
+    const len = dv.getUint16(p + 28, true);
+    if (new TextDecoder().decode(z.subarray(p + 46, p + 46 + len)) === 'manifest.json') return false;
+    p += 46 + len + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  return true;
 }
 
 /** Archivo de pruebas (JSON) y no un ZIP. Un editor puede haberle agregado un BOM o espacios. */
@@ -90,11 +121,15 @@ const isJson = (b: Uint8Array) => /^\s*\{/.test(new TextDecoder().decode(b.subar
 async function inspectPackage(): Promise<void> {
   const f = $<HTMLInputElement>('zip').files?.[0];
   let found: typeof group = null;
+  // Más de 70 MB: tampoco es un paquete; no se lee.
+  let note: typeof zipNote = f && f.size > DEFAULT_ZIP_LIMITS.maxZipBytes ? 'notPackage' : null;
   try {
     if (f && f.size <= DEFAULT_ZIP_LIMITS.maxZipBytes) {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const read = (b: Uint8Array | undefined) => (b ? JSON.parse(new TextDecoder().decode(b)) : null);
-      const zip = isJson(bytes) ? null : readEvidenceZip(bytes);
+      const json = isJson(bytes);
+      if (!json && isForeign(bytes)) note = 'notPackage';
+      const zip = json ? null : readEvidenceZip(bytes);
       const set = (zip ? read(zip['manifest.json']) : read(bytes))?.file_set;
       // Un esquema más nuevo se trata como un registro corriente: `verify` dirá que hace falta otra versión.
       if (set?.schema === FILE_SET_SCHEMA) {
@@ -108,6 +143,7 @@ async function inspectPackage(): Promise<void> {
     // Paquete o lista dañados: lo dirá `verify`. Si ya se sabía que es un grupo, se conserva.
   }
   if (f !== $<HTMLInputElement>('zip').files?.[0]) return; // ya se eligió otro
+  zipNote = note;
   group = found;
   if (!group) {
     $<HTMLInputElement>('list').value = '';
@@ -196,12 +232,13 @@ function render(r: VerifyResult): void {
   const g = r.fileSet;
   const why = (id: string) => r.checks.find((c) => c.id === id)?.reason;
   const special = why('package') === 'unsupported_file_set' ? m().group.states.unsupported : why('file_hash') === 'one_file_expected' ? m().group.oneFile : null;
-  const t = (g ? groupState(r, g) : r.state === 'UNVERIFIED' ? special : null) ?? m().states[r.state];
+  const t = (g ? groupState(r, g) : r.state === 'UNVERIFIED' ? special ?? (needsFiles ? m().noFile : null) : null) ?? m().states[r.state];
   const totals = { ok: count(g?.files.filter((f) => f.status === 'match').length ?? 0), n: count((g?.files.length || g?.count) ?? 0) };
   const L = m().labels;
   $('state').textContent = fill(t.title, totals);
   $('explain').textContent = fill(t.explain, totals);
   $('todo').textContent = t.todo;
+  $('again').textContent = !needsFiles ? m().again : g ? m().pickFiles : m().pickFile;
 
   const facts = $<HTMLTableElement>('facts');
   const rows: HTMLTableRowElement[] = [];
@@ -297,6 +334,13 @@ async function onSubmit(e?: Event): Promise<void> {
 async function run(): Promise<void> {
   const progress = $('progress');
   const zip = $<HTMLInputElement>('zip').files?.[0];
+  // Sin paquete, o con otra cosa en su lugar, no hay nada que comprobar: se dice en el paso 1.
+  if (!zip) zipNote = 'missing';
+  if (zipNote) {
+    paintForm();
+    $('zip').focus();
+    return;
+  }
   const list = group && !group.hasList ? $<HTMLInputElement>('list').files?.[0] : undefined;
   const files = [...($<HTMLInputElement>('file').files ?? [])];
   const rpcUrls = $<HTMLTextAreaElement>('rpc').value.split(/\s+/).filter(Boolean);
@@ -331,6 +375,7 @@ async function run(): Promise<void> {
       },
     );
     progress.textContent = '';
+    needsFiles = files.length === 0 && result.state === 'UNVERIFIED' && !!result.certificate;
     render(result);
   } catch (err) {
     progress.textContent = fill(m().errors.failed, { error: (err as Error)?.message ?? String(err) });
@@ -339,13 +384,18 @@ async function run(): Promise<void> {
 
 function reset(): void {
   last = null;
-  for (const id of ['zip', 'list', 'file'] as const) $<HTMLInputElement>(id).value = '';
-  group = null;
+  if (!needsFiles) {
+    for (const id of ['zip', 'list', 'file'] as const) $<HTMLInputElement>(id).value = '';
+    group = null;
+    zipNote = null;
+  }
   paintForm();
   $('result').hidden = true;
   delete $('result').dataset.state;
   $('form').hidden = false;
   $('progress').textContent = '';
+  if (needsFiles) $('file').focus();
+  needsFiles = false;
 }
 
 // Selector de idioma.
