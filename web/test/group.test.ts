@@ -197,6 +197,16 @@ describe('resultado', () => {
 });
 
 describe('avisos claros (v1.2.1)', () => {
+  it('hay un solo Paquete de Evidencia: nada habla de uno «completo» o «para compartir»; el que no trae la lista es el de la página pública', () => {
+    const OLD = /Evidencia completo|para compartir|complete Evidence Package|for sharing|vollständige[sn]? Nachweispaket|zum Teilen|dossier de preuve complet|pour être partagé/i;
+    const PUBLIC = { es: /página pública/, en: /public page/, de: /öffentlichen Seite/, fr: /page publique/ } as const;
+    for (const lang of LANGS) {
+      expect(JSON.stringify(MESSAGES[lang]), lang).not.toMatch(OLD);
+      expect(MESSAGES[lang].group.states.listNeeded.todo, lang).toMatch(PUBLIC[lang]);
+      expect(MESSAGES[lang].manual.groupBody, lang).toMatch(PUBLIC[lang]);
+    }
+  });
+
   const E = MESSAGES.es.errors;
   const zipOf = (name: string, files: Record<string, string>) =>
     new File([zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, new TextEncoder().encode(v)])))], name);

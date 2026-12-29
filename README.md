@@ -22,7 +22,7 @@ endpoint you choose. If CertiChain disappeared tomorrow, this still works.
 3. Choose the Evidence Package (`.zip`) and the original file, and press **Verify**.
 
 **A group of files?** One registration can cover up to 750 files. Choose the package and any of its files, one or many: the page
-shows the result of each one. If the package was downloaded to share, it does not contain the list of files; add the File
+shows the result of each one. If the package was downloaded from the public page of the registration, it does not contain the list of files; add the File
 list (`.txt`) that the holder can give you.
 
 The page explains each result and what it does (and does not) prove. It is available in English, Español,

@@ -190,7 +190,8 @@ part of `CertiChain-FileSet-v1`: a larger limit needs a new schema.
 **Evidence that a file is in the group.** None of these is signed. They count only because they reproduce the registered
 fingerprint, and a verifier must discard them if they do not:
 
-1. `file_set_list` in `verification-proof.json` (complete package only): `{ key, name, files: [{ path, size, sha256 }] }`, in order.
+1. `file_set_list` in `verification-proof.json` (only in the holder's package): `{ key, name, files: [{ path, size, sha256 }] }`, in order.
+   `name`, `path` and `size` are informative and may be `null` if the holder left the names out.
 2. The **File list**, a UTF-8 text file:
 
    ```
